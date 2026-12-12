@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play &amp; Win a Gift!</title>
-<meta name="claude:search" content="A cheerful pastel web game with three mini games: a sliding number puzzle, a memory card match and a catch-the-stars clicking game. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<meta name="claude:search" content="A cheerful pastel web game with three hard mini games: a timed 4x4 sliding number puzzle, a memory card match with limited wrong guesses and a fast catch-the-stars clicking game with bombs to avoid. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
 <script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
 <style>
   * { box-sizing: border-box; }
@@ -40,18 +40,18 @@
   .status { min-height: 1.6em; font-weight: bold; margin: 12px 0; }
 
   /* Puzzle */
-  .puzzle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  .puzzle { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
             width: min(330px, 90vw); aspect-ratio: 1; margin: 0 auto;
             background: #fff; padding: 6px; border-radius: 14px; }
-  .tile { border: none; border-radius: 10px; font: inherit; font-size: 2rem; font-weight: bold;
+  .tile { border: none; border-radius: 10px; font: inherit; font-size: 1.6rem; font-weight: bold;
           color: white; cursor: pointer; transition: transform .1s; }
   .tile:hover { transform: scale(.96); }
   .tile.empty { background: transparent; cursor: default; }
 
   /* Memory */
-  .memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
-            width: min(360px, 92vw); margin: 0 auto; }
-  .card { aspect-ratio: 1; border: none; border-radius: 12px; font-size: 2rem; cursor: pointer;
+  .memory { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+            width: min(400px, 94vw); margin: 0 auto; }
+  .card { aspect-ratio: 1; border: none; border-radius: 12px; font-size: 1.7rem; cursor: pointer;
           background: #9b7be0; color: transparent; transition: background .2s, transform .2s; }
   .card.open, .card.matched { background: #fff; color: initial; transform: rotateY(180deg); }
   .card.matched { background: #d9f7df; }
@@ -62,6 +62,8 @@
   .hole { aspect-ratio: 1; border-radius: 50%; border: none; background: #8b6b4a;
           box-shadow: inset 0 8px 0 #5e4630; font-size: 2.6rem; cursor: pointer; }
   .hole.up { background: #ffd56b; box-shadow: inset 0 -6px 0 #e0a92f; }
+  .hole.bomb { background: #3a2c4a; box-shadow: inset 0 -6px 0 #1d1626; }
+  .lose { color: #d43d6a; }
 
   /* Gifts */
   .gifts { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 20px 0; }
@@ -94,16 +96,17 @@
   <!-- GAME 1: PUZZLE -->
   <section class="screen" id="game0">
     <h2>Game 1: Sliding Puzzle 🧩</h2>
-    <p>Put the tiles in order from 1 to 8. Click a tile next to the empty space to move it.</p>
+    <p>Put the tiles in order from 1 to 15 in <b>4 minutes</b>. Click a tile next to the empty space to move it.</p>
+    <div class="status" id="puzzleClock"></div>
     <div class="puzzle" id="puzzle"></div>
     <div class="status" id="puzzleStatus"></div>
-    <button class="big ghost" onclick="initPuzzle()">Shuffle again</button>
+    <button class="big ghost" onclick="initPuzzle()">Restart</button>
   </section>
 
   <!-- GAME 2: MEMORY -->
   <section class="screen" id="game1">
     <h2>Game 2: Memory Match 🃏</h2>
-    <p>Find all the matching pairs.</p>
+    <p>Find all 10 pairs. Watch out, they look alike! Only <b>6 wrong guesses</b> allowed.</p>
     <div class="memory" id="memory"></div>
     <div class="status" id="memoryStatus"></div>
   </section>
@@ -111,7 +114,7 @@
   <!-- GAME 3: WHACK -->
   <section class="screen" id="game2">
     <h2>Game 3: Catch the Stars ⭐</h2>
-    <p>Click <b>15 stars</b> before the 30 seconds run out!</p>
+    <p>Click <b>25 stars</b> in 25 seconds. Don't touch the 💣 bombs: each one costs 3 stars!</p>
     <div class="status" id="whackStatus">Press Go when you're ready.</div>
     <div class="whack" id="whack"></div>
     <button class="big" id="whackBtn" onclick="startWhack()">Go!</button>
@@ -193,15 +196,18 @@ const shuffle = arr => {
   return arr;
 };
 
-/* ---------- GAME 1: SLIDING PUZZLE ---------- */
-let tiles = [];
-const COLORS = ["#ff8fab","#ffb36b","#ffd56b","#7bd389","#5ec8e5","#7b9be0","#b18ae0","#e07bc4"];
+/* ---------- GAME 1: SLIDING PUZZLE (4x4, timed) ---------- */
+const N = 4, PUZZLE_TIME = 240;
+const SOLVED = [...Array(N * N - 1).keys()].map(i => i + 1).concat(0).join();
+let tiles = [], puzzleLeft = 0, puzzleTimer = null;
+const COLORS = ["#ff8fab","#ffb36b","#ffd56b","#7bd389","#5ec8e5","#7b9be0","#b18ae0","#e07bc4",
+                "#f27979","#e0a24f","#a6c94b","#3fb6a8","#4f8fe0","#8a6fe0","#d45fa8"];
 
 function initPuzzle() {
-  tiles = [1,2,3,4,5,6,7,8,0];
-  // Shuffle with random legal moves so the puzzle is always solvable
+  tiles = SOLVED.split(",").map(Number);
+  // Shuffle with lots of random legal moves so it is always solvable
   let last = -1;
-  for (let k = 0; k < 200; k++) {
+  for (let k = 0; k < 1000; k++) {
     const opts = neighbors(tiles.indexOf(0)).filter(n => n !== last);
     const pick = opts[Math.floor(Math.random() * opts.length)];
     last = tiles.indexOf(0);
@@ -209,19 +215,37 @@ function initPuzzle() {
   }
   if (solved()) return initPuzzle();
   document.getElementById("puzzleStatus").textContent = "";
+  clearInterval(puzzleTimer);
+  puzzleLeft = PUZZLE_TIME;
+  drawClock();
+  puzzleTimer = setInterval(() => {
+    puzzleLeft--;
+    drawClock();
+    if (puzzleLeft <= 0) {
+      clearInterval(puzzleTimer);
+      const st = document.getElementById("puzzleStatus");
+      st.textContent = "⏰ Time's up! Press Restart to try again.";
+      st.className = "status lose";
+    }
+  }, 1000);
   drawPuzzle();
 }
 
+function drawClock() {
+  const m = Math.floor(puzzleLeft / 60), s = String(puzzleLeft % 60).padStart(2, "0");
+  document.getElementById("puzzleClock").textContent = `⏱ ${m}:${s}`;
+}
+
 function neighbors(i) {
-  const r = Math.floor(i / 3), c = i % 3, out = [];
-  if (r > 0) out.push(i - 3);
-  if (r < 2) out.push(i + 3);
+  const r = Math.floor(i / N), c = i % N, out = [];
+  if (r > 0) out.push(i - N);
+  if (r < N - 1) out.push(i + N);
   if (c > 0) out.push(i - 1);
-  if (c < 2) out.push(i + 1);
+  if (c < N - 1) out.push(i + 1);
   return out;
 }
 function swap(i) { const e = tiles.indexOf(0); [tiles[i], tiles[e]] = [tiles[e], tiles[i]]; }
-function solved() { return tiles.join() === "1,2,3,4,5,6,7,8,0"; }
+function solved() { return tiles.join() === SOLVED; }
 
 function drawPuzzle() {
   const box = document.getElementById("puzzle");
@@ -231,12 +255,15 @@ function drawPuzzle() {
     b.className = "tile" + (t === 0 ? " empty" : "");
     if (t) { b.textContent = t; b.style.background = COLORS[t - 1]; }
     b.onclick = () => {
-      if (t === 0 || solved()) return;
+      if (t === 0 || solved() || puzzleLeft <= 0) return;
       if (neighbors(i).includes(tiles.indexOf(0))) {
         swap(i);
         drawPuzzle();
         if (solved()) {
-          document.getElementById("puzzleStatus").textContent = "🎉 Solved!";
+          clearInterval(puzzleTimer);
+          const st = document.getElementById("puzzleStatus");
+          st.textContent = "🎉 Solved!";
+          st.className = "status";
           winGame();
         }
       }
@@ -246,12 +273,15 @@ function drawPuzzle() {
 }
 
 /* ---------- GAME 2: MEMORY MATCH ---------- */
-let flipped = [], lock = false, matches = 0;
+const MAX_MISSES = 6;
+let flipped = [], lock = false, matches = 0, misses = 0;
 function initMemory() {
-  const icons = ["🍓","🐱","🌈","🎈","🍩","🦄"];
+  const icons = ["🐱","🐯","🦁","🐶","🐺","🦊","🐻","🐼","🐨","🐹"];
   const deck = shuffle([...icons, ...icons]);
-  flipped = []; lock = false; matches = 0;
-  document.getElementById("memoryStatus").textContent = "";
+  flipped = []; lock = false; matches = 0; misses = 0;
+  const ms = document.getElementById("memoryStatus");
+  ms.className = "status";
+  ms.textContent = `❌ Wrong guesses: 0 / ${MAX_MISSES}`;
   const box = document.getElementById("memory");
   box.innerHTML = "";
   deck.forEach(icon => {
@@ -269,11 +299,19 @@ function initMemory() {
           a.classList.add("matched"); b.classList.add("matched");
           flipped = []; lock = false; matches++;
           if (matches === icons.length) {
-            document.getElementById("memoryStatus").textContent = "🎉 All pairs found!";
+            ms.textContent = "🎉 All pairs found!";
             winGame();
           }
         } else {
-          setTimeout(() => { a.classList.remove("open"); b.classList.remove("open"); flipped = []; lock = false; }, 800);
+          misses++;
+          ms.textContent = `❌ Wrong guesses: ${misses} / ${MAX_MISSES}`;
+          if (misses >= MAX_MISSES) {
+            ms.textContent = "💥 Too many wrong guesses! Shuffling a new board...";
+            ms.className = "status lose";
+            setTimeout(initMemory, 1800);
+            return;
+          }
+          setTimeout(() => { a.classList.remove("open"); b.classList.remove("open"); flipped = []; lock = false; }, 600);
         }
       }
     };
@@ -282,8 +320,8 @@ function initMemory() {
 }
 
 /* ---------- GAME 3: CATCH THE STARS ---------- */
-const GOAL = 15, TIME = 30;
-let score = 0, timeLeft = 0, active = -1, starTimer = null, clockTimer = null;
+const GOAL = 25, TIME = 25, SPEED = 650, BOMB_PENALTY = 3;
+let score = 0, timeLeft = 0, active = -1, bombs = [], starTimer = null, clockTimer = null;
 
 function initWhack() {
   const box = document.getElementById("whack");
@@ -292,7 +330,15 @@ function initWhack() {
     const h = document.createElement("button");
     h.className = "hole";
     h.onclick = () => {
-      if (i !== active || timeLeft <= 0) return;
+      if (timeLeft <= 0) return;
+      if (bombs.includes(i)) {
+        score = Math.max(0, score - BOMB_PENALTY);
+        bombs = bombs.filter(x => x !== i);
+        h.classList.remove("bomb"); h.textContent = "💥";
+        updateWhack();
+        return;
+      }
+      if (i !== active) return;
       score++;
       h.classList.remove("up"); h.textContent = ""; active = -1;
       updateWhack();
@@ -309,7 +355,7 @@ function startWhack() {
   document.getElementById("whackBtn").style.display = "none";
   updateWhack();
   moveStar();
-  starTimer = setInterval(moveStar, 850);
+  starTimer = setInterval(moveStar, SPEED);
   clockTimer = setInterval(() => {
     timeLeft--;
     updateWhack();
@@ -319,12 +365,15 @@ function startWhack() {
 
 function moveStar() {
   const holes = document.querySelectorAll("#whack .hole");
-  holes.forEach(h => { h.classList.remove("up"); h.textContent = ""; });
+  holes.forEach(h => { h.classList.remove("up", "bomb"); h.textContent = ""; });
   let next;
   do { next = Math.floor(Math.random() * 9); } while (next === active);
   active = next;
   holes[active].classList.add("up");
   holes[active].textContent = "⭐";
+  // 1 or 2 bombs in other holes
+  bombs = shuffle([...Array(9).keys()].filter(x => x !== active)).slice(0, 1 + Math.floor(Math.random() * 2));
+  bombs.forEach(x => { holes[x].classList.add("bomb"); holes[x].textContent = "💣"; });
 }
 
 function updateWhack() {
@@ -333,8 +382,8 @@ function updateWhack() {
 
 function endWhack(win) {
   clearInterval(starTimer); clearInterval(clockTimer);
-  timeLeft = 0; active = -1;
-  document.querySelectorAll("#whack .hole").forEach(h => { h.classList.remove("up"); h.textContent = ""; });
+  timeLeft = 0; active = -1; bombs = [];
+  document.querySelectorAll("#whack .hole").forEach(h => { h.classList.remove("up", "bomb"); h.textContent = ""; });
   if (win) {
     document.getElementById("whackStatus").textContent = "🎉 You caught them all!";
     winGame();
