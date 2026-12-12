@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Play &amp; Win a Gift!</title>
+<meta name="claude:search" content="A cheerful pastel web game with three mini games: a sliding number puzzle, a memory card match and a catch-the-stars clicking game. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: "Trebuchet MS", system-ui, sans-serif;
+    background: linear-gradient(160deg, #ffe3ec, #e3f0ff);
+    color: #3a2c4a;
+    display: flex; justify-content: center; align-items: flex-start;
+  }
+  main { width: 100%; max-width: 520px; padding: 24px 16px 48px; text-align: center; }
+  h1 { margin: 8px 0 4px; font-size: 2rem; }
+  .sub { margin: 0 0 20px; color: #6b5a7a; }
+  .screen { display: none; }
+  .screen.active { display: block; animation: pop .3s ease; }
+  @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  button.big {
+    font: inherit; font-size: 1.1rem; font-weight: bold;
+    padding: 12px 28px; border: none; border-radius: 999px; cursor: pointer;
+    background: #ff5d8f; color: white; box-shadow: 0 4px 0 #c83d6b;
+    margin: 8px;
+  }
+  button.big:active { transform: translateY(3px); box-shadow: 0 1px 0 #c83d6b; }
+  button.ghost { background: #fff; color: #ff5d8f; box-shadow: 0 4px 0 #f1c3d3; }
+
+  .progress { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
+  .dot { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+         font-weight: bold; color: #b9a7c7; border: 3px solid #e6d8f0; }
+  .dot.done { background: #7bd389; border-color: #4fb062; color: white; }
+  .dot.now { border-color: #ff5d8f; color: #ff5d8f; }
+
+  .status { min-height: 1.6em; font-weight: bold; margin: 12px 0; }
+
+  /* Puzzle */
+  .puzzle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+            width: min(330px, 90vw); aspect-ratio: 1; margin: 0 auto;
+            background: #fff; padding: 6px; border-radius: 14px; }
+  .tile { border: none; border-radius: 10px; font: inherit; font-size: 2rem; font-weight: bold;
+          color: white; cursor: pointer; transition: transform .1s; }
+  .tile:hover { transform: scale(.96); }
+  .tile.empty { background: transparent; cursor: default; }
+
+  /* Memory */
+  .memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+            width: min(360px, 92vw); margin: 0 auto; }
+  .card { aspect-ratio: 1; border: none; border-radius: 12px; font-size: 2rem; cursor: pointer;
+          background: #9b7be0; color: transparent; transition: background .2s, transform .2s; }
+  .card.open, .card.matched { background: #fff; color: initial; transform: rotateY(180deg); }
+  .card.matched { background: #d9f7df; }
+
+  /* Whack */
+  .whack { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+           width: min(330px, 90vw); margin: 0 auto; }
+  .hole { aspect-ratio: 1; border-radius: 50%; border: none; background: #8b6b4a;
+          box-shadow: inset 0 8px 0 #5e4630; font-size: 2.6rem; cursor: pointer; }
+  .hole.up { background: #ffd56b; box-shadow: inset 0 -6px 0 #e0a92f; }
+
+  /* Gifts */
+  .gifts { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 20px 0; }
+  .gift { width: 120px; height: 140px; border: none; background: none; cursor: pointer; font: inherit;
+          display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .gift .box { font-size: 4.5rem; transition: transform .2s; }
+  .gift:hover .box { transform: rotate(-8deg) scale(1.1); }
+  .gift.opened .box, .gift.other .box { transform: none; }
+  .gift .label { font-weight: bold; min-height: 2.6em; }
+  .gift.other { opacity: .45; cursor: default; }
+  .gift.shake .box { animation: shake .5s ease 2; }
+  @keyframes shake { 25% { transform: rotate(12deg); } 75% { transform: rotate(-12deg); } }
+
+  .prize-list { list-style: none; padding: 0; font-size: 1.2rem; }
+  .prize-list li { background: #fff; margin: 8px auto; padding: 10px; border-radius: 12px; max-width: 320px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎁 Play &amp; Win 🎁</h1>
+  <p class="sub">Win a mini game, then pick a gift box!</p>
+  <div class="progress" id="progress"></div>
+
+  <!-- START -->
+  <section class="screen active" id="start">
+    <p>There are <b>3 mini games</b>. Each time you win, you get to open one gift box.</p>
+    <button class="big" onclick="startGame(0)">Start ▶</button>
+  </section>
+
+  <!-- GAME 1: PUZZLE -->
+  <section class="screen" id="game0">
+    <h2>Game 1: Sliding Puzzle 🧩</h2>
+    <p>Put the tiles in order from 1 to 8. Click a tile next to the empty space to move it.</p>
+    <div class="puzzle" id="puzzle"></div>
+    <div class="status" id="puzzleStatus"></div>
+    <button class="big ghost" onclick="initPuzzle()">Shuffle again</button>
+  </section>
+
+  <!-- GAME 2: MEMORY -->
+  <section class="screen" id="game1">
+    <h2>Game 2: Memory Match 🃏</h2>
+    <p>Find all the matching pairs.</p>
+    <div class="memory" id="memory"></div>
+    <div class="status" id="memoryStatus"></div>
+  </section>
+
+  <!-- GAME 3: WHACK -->
+  <section class="screen" id="game2">
+    <h2>Game 3: Catch the Stars ⭐</h2>
+    <p>Click <b>15 stars</b> before the 30 seconds run out!</p>
+    <div class="status" id="whackStatus">Press Go when you're ready.</div>
+    <div class="whack" id="whack"></div>
+    <button class="big" id="whackBtn" onclick="startWhack()">Go!</button>
+  </section>
+
+  <!-- GIFT PICK -->
+  <section class="screen" id="giftScreen">
+    <h2>🎉 You won! Pick a gift box 🎉</h2>
+    <div class="gifts" id="gifts"></div>
+    <div class="status" id="giftStatus"></div>
+    <button class="big" id="nextBtn" style="display:none" onclick="nextStep()">Next ▶</button>
+  </section>
+
+  <!-- END -->
+  <section class="screen" id="end">
+    <h2>🏆 All done! 🏆</h2>
+    <p>Here are your gifts:</p>
+    <ul class="prize-list" id="prizeList"></ul>
+    <button class="big" onclick="location.reload()">Play again</button>
+  </section>
+</main>
+
+<script>
+/* ======== EDIT YOUR GIFTS HERE ======== */
+const PRIZES = [
+  "🍫 A box of chocolates",
+  "🧸 A teddy bear",
+  "🎬 Movie night tickets",
+  "☕ A coffee date",
+  "🌸 A bouquet of flowers",
+  "🍕 A pizza party",
+  "🎮 A new game",
+  "💌 A sweet love letter",
+  "🍦 Ice cream treat",
+];
+/* ===================================== */
+
+const GAME_COUNT = 3;
+let current = 0;
+const won = [];
+
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  drawProgress();
+}
+
+function drawProgress() {
+  const p = document.getElementById("progress");
+  p.innerHTML = "";
+  for (let i = 0; i < GAME_COUNT; i++) {
+    const d = document.createElement("div");
+    d.className = "dot" + (i < won.length ? " done" : i === current ? " now" : "");
+    d.textContent = i < won.length ? "✓" : i + 1;
+    p.appendChild(d);
+  }
+}
+
+function startGame(i) {
+  current = i;
+  show("game" + i);
+  [initPuzzle, initMemory, initWhack][i]();
+}
+
+function winGame() {
+  setTimeout(showGifts, 900);
+}
+
+function nextStep() {
+  if (current + 1 < GAME_COUNT) startGame(current + 1);
+  else showEnd();
+}
+
+const shuffle = arr => {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+};
+
+/* ---------- GAME 1: SLIDING PUZZLE ---------- */
+let tiles = [];
+const COLORS = ["#ff8fab","#ffb36b","#ffd56b","#7bd389","#5ec8e5","#7b9be0","#b18ae0","#e07bc4"];
+
+function initPuzzle() {
+  tiles = [1,2,3,4,5,6,7,8,0];
+  // Shuffle with random legal moves so the puzzle is always solvable
+  let last = -1;
+  for (let k = 0; k < 200; k++) {
+    const opts = neighbors(tiles.indexOf(0)).filter(n => n !== last);
+    const pick = opts[Math.floor(Math.random() * opts.length)];
+    last = tiles.indexOf(0);
+    swap(pick);
+  }
+  if (solved()) return initPuzzle();
+  document.getElementById("puzzleStatus").textContent = "";
+  drawPuzzle();
+}
+
+function neighbors(i) {
+  const r = Math.floor(i / 3), c = i % 3, out = [];
+  if (r > 0) out.push(i - 3);
+  if (r < 2) out.push(i + 3);
+  if (c > 0) out.push(i - 1);
+  if (c < 2) out.push(i + 1);
+  return out;
+}
+function swap(i) { const e = tiles.indexOf(0); [tiles[i], tiles[e]] = [tiles[e], tiles[i]]; }
+function solved() { return tiles.join() === "1,2,3,4,5,6,7,8,0"; }
+
+function drawPuzzle() {
+  const box = document.getElementById("puzzle");
+  box.innerHTML = "";
+  tiles.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.className = "tile" + (t === 0 ? " empty" : "");
+    if (t) { b.textContent = t; b.style.background = COLORS[t - 1]; }
+    b.onclick = () => {
+      if (t === 0 || solved()) return;
+      if (neighbors(i).includes(tiles.indexOf(0))) {
+        swap(i);
+        drawPuzzle();
+        if (solved()) {
+          document.getElementById("puzzleStatus").textContent = "🎉 Solved!";
+          winGame();
+        }
+      }
+    };
+    box.appendChild(b);
+  });
+}
+
+/* ---------- GAME 2: MEMORY MATCH ---------- */
+let flipped = [], lock = false, matches = 0;
+function initMemory() {
+  const icons = ["🍓","🐱","🌈","🎈","🍩","🦄"];
+  const deck = shuffle([...icons, ...icons]);
+  flipped = []; lock = false; matches = 0;
+  document.getElementById("memoryStatus").textContent = "";
+  const box = document.getElementById("memory");
+  box.innerHTML = "";
+  deck.forEach(icon => {
+    const c = document.createElement("button");
+    c.className = "card";
+    c.textContent = icon;
+    c.onclick = () => {
+      if (lock || c.classList.contains("open") || c.classList.contains("matched")) return;
+      c.classList.add("open");
+      flipped.push(c);
+      if (flipped.length === 2) {
+        lock = true;
+        const [a, b] = flipped;
+        if (a.textContent === b.textContent) {
+          a.classList.add("matched"); b.classList.add("matched");
+          flipped = []; lock = false; matches++;
+          if (matches === icons.length) {
+            document.getElementById("memoryStatus").textContent = "🎉 All pairs found!";
+            winGame();
+          }
+        } else {
+          setTimeout(() => { a.classList.remove("open"); b.classList.remove("open"); flipped = []; lock = false; }, 800);
+        }
+      }
+    };
+    box.appendChild(c);
+  });
+}
+
+/* ---------- GAME 3: CATCH THE STARS ---------- */
+const GOAL = 15, TIME = 30;
+let score = 0, timeLeft = 0, active = -1, starTimer = null, clockTimer = null;
+
+function initWhack() {
+  const box = document.getElementById("whack");
+  box.innerHTML = "";
+  for (let i = 0; i < 9; i++) {
+    const h = document.createElement("button");
+    h.className = "hole";
+    h.onclick = () => {
+      if (i !== active || timeLeft <= 0) return;
+      score++;
+      h.classList.remove("up"); h.textContent = ""; active = -1;
+      updateWhack();
+      if (score >= GOAL) endWhack(true);
+    };
+    box.appendChild(h);
+  }
+  document.getElementById("whackStatus").textContent = "Press Go when you're ready.";
+  document.getElementById("whackBtn").style.display = "";
+}
+
+function startWhack() {
+  score = 0; timeLeft = TIME;
+  document.getElementById("whackBtn").style.display = "none";
+  updateWhack();
+  moveStar();
+  starTimer = setInterval(moveStar, 850);
+  clockTimer = setInterval(() => {
+    timeLeft--;
+    updateWhack();
+    if (timeLeft <= 0) endWhack(false);
+  }, 1000);
+}
+
+function moveStar() {
+  const holes = document.querySelectorAll("#whack .hole");
+  holes.forEach(h => { h.classList.remove("up"); h.textContent = ""; });
+  let next;
+  do { next = Math.floor(Math.random() * 9); } while (next === active);
+  active = next;
+  holes[active].classList.add("up");
+  holes[active].textContent = "⭐";
+}
+
+function updateWhack() {
+  document.getElementById("whackStatus").textContent = `⭐ ${score} / ${GOAL}   ⏱ ${timeLeft}s`;
+}
+
+function endWhack(win) {
+  clearInterval(starTimer); clearInterval(clockTimer);
+  timeLeft = 0; active = -1;
+  document.querySelectorAll("#whack .hole").forEach(h => { h.classList.remove("up"); h.textContent = ""; });
+  if (win) {
+    document.getElementById("whackStatus").textContent = "🎉 You caught them all!";
+    winGame();
+  } else {
+    document.getElementById("whackStatus").textContent = `Time's up! You got ${score}. Try again!`;
+    const btn = document.getElementById("whackBtn");
+    btn.textContent = "Try again";
+    btn.style.display = "";
+  }
+}
+
+/* ---------- GIFT BOXES ---------- */
+function showGifts() {
+  show("giftScreen");
+  const box = document.getElementById("gifts");
+  box.innerHTML = "";
+  document.getElementById("giftStatus").textContent = "";
+  document.getElementById("nextBtn").style.display = "none";
+
+  // Use prizes the player hasn't won yet
+  const left = shuffle(PRIZES.filter(p => !won.includes(p)));
+  const contents = left.slice(0, 3);
+  let picked = false;
+
+  contents.forEach((prize, i) => {
+    const g = document.createElement("button");
+    g.className = "gift";
+    g.innerHTML = `<span class="box">🎁</span><span class="label">Box ${i + 1}</span>`;
+    g.onclick = () => {
+      if (picked) return;
+      picked = true;
+      g.classList.add("shake");
+      setTimeout(() => {
+        g.classList.remove("shake");
+        g.classList.add("opened");
+        g.querySelector(".box").textContent = "🎊";
+        g.querySelector(".label").textContent = prize;
+        won.push(prize);
+        // Show what was in the other boxes
+        box.querySelectorAll(".gift").forEach((o, j) => {
+          if (o !== g) {
+            o.classList.add("other");
+            o.querySelector(".box").textContent = "📦";
+            o.querySelector(".label").textContent = contents[j];
+          }
+        });
+        document.getElementById("giftStatus").textContent = "You got: " + prize;
+        const nb = document.getElementById("nextBtn");
+        nb.textContent = current + 1 < GAME_COUNT ? "Next game ▶" : "See my gifts ▶";
+        nb.style.display = "";
+        drawProgress();
+      }, 1000);
+    };
+    box.appendChild(g);
+  });
+}
+
+function showEnd() {
+  current = GAME_COUNT;
+  show("end");
+  document.getElementById("prizeList").innerHTML = won.map(p => `<li>${p}</li>`).join("");
+}
+
+drawProgress();
+</script>
+</body>
+</html>
