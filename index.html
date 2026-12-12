@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play &amp; Win a Gift!</title>
-<meta name="claude:search" content="A cheerful pastel web game with three hard mini games: a timed 4x4 sliding number puzzle, a memory card match with limited wrong guesses and a fast catch-the-stars clicking game with bombs to avoid. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<meta name="claude:search" content="A cheerful pastel web game with three hard mini games: a timed 4x4 sliding number puzzle, a memory card match with limited wrong guesses and a color sort puzzle where colored liquid is poured between bottles until each holds one color. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
 <script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
 <style>
   * { box-sizing: border-box; }
@@ -56,13 +56,17 @@
   .card.open, .card.matched { background: #fff; color: initial; transform: rotateY(180deg); }
   .card.matched { background: #d9f7df; }
 
-  /* Whack */
-  .whack { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
-           width: min(330px, 90vw); margin: 0 auto; }
-  .hole { aspect-ratio: 1; border-radius: 50%; border: none; background: #8b6b4a;
-          box-shadow: inset 0 8px 0 #5e4630; font-size: 2.6rem; cursor: pointer; }
-  .hole.up { background: #ffd56b; box-shadow: inset 0 -6px 0 #e0a92f; }
-  .hole.bomb { background: #3a2c4a; box-shadow: inset 0 -6px 0 #1d1626; }
+  /* Color sort */
+  .bottles { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 6px;
+             max-width: 420px; margin: 0 auto; padding: 10px 0 4px; }
+  .bottle { width: 38px; height: 168px; padding: 4px; border: 3px solid #6b5a7a; border-top: none;
+            border-radius: 0 0 22px 22px; background: rgba(255,255,255,.65); cursor: pointer;
+            display: flex; flex-direction: column-reverse; gap: 2px; transition: transform .15s; }
+  .bottle.sel { transform: translateY(-14px); border-color: #ff5d8f; }
+  .bottle.done { border-color: #4fb062; }
+  .seg { height: 38px; flex: none; border-radius: 4px; }
+  .seg:first-child { border-radius: 4px 4px 18px 18px; }
+  .row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
   .lose { color: #d43d6a; }
 
   /* Gifts */
@@ -111,13 +115,18 @@
     <div class="status" id="memoryStatus"></div>
   </section>
 
-  <!-- GAME 3: WHACK -->
+  <!-- GAME 3: COLOR SORT -->
   <section class="screen" id="game2">
-    <h2>Game 3: Catch the Stars ⭐</h2>
-    <p>Click <b>25 stars</b> in 25 seconds. Don't touch the 💣 bombs: each one costs 3 stars!</p>
-    <div class="status" id="whackStatus">Press Go when you're ready.</div>
-    <div class="whack" id="whack"></div>
-    <button class="big" id="whackBtn" onclick="startWhack()">Go!</button>
+    <h2>Game 3: Color Sort 🧪</h2>
+    <p>Pour the colors so each bottle holds <b>only one color</b>. Click a bottle, then click where to pour.
+       You can only pour onto the same color or into an empty bottle. You have <b>3 undos</b>.</p>
+    <div class="status" id="sortStatus"></div>
+    <div class="bottles" id="bottles"></div>
+    <div class="row">
+      <button class="big ghost" onclick="undoSort()">↩ Undo</button>
+      <button class="big ghost" onclick="restartSort()">Restart</button>
+      <button class="big ghost" onclick="initSort()">New puzzle</button>
+    </div>
   </section>
 
   <!-- GIFT PICK -->
@@ -176,7 +185,7 @@ function drawProgress() {
 function startGame(i) {
   current = i;
   show("game" + i);
-  [initPuzzle, initMemory, initWhack][i]();
+  [initPuzzle, initMemory, initSort][i]();
 }
 
 function winGame() {
@@ -319,80 +328,117 @@ function initMemory() {
   });
 }
 
-/* ---------- GAME 3: CATCH THE STARS ---------- */
-const GOAL = 25, TIME = 25, SPEED = 650, BOMB_PENALTY = 3;
-let score = 0, timeLeft = 0, active = -1, bombs = [], starTimer = null, clockTimer = null;
+/* ---------- GAME 3: COLOR SORT ---------- */
+const SORT_COLORS = ["#ff4d6d", "#ffb703", "#3a86ff", "#2ec4b6", "#9b5de5", "#fb8500"];
+const CAP = 4, EMPTY_BOTTLES = 2, MAX_UNDO = 3;
+let bottles = [], startBottles = [], sortHistory = [], selected = -1, undosLeft = MAX_UNDO, sortWon = false;
 
-function initWhack() {
-  const box = document.getElementById("whack");
-  box.innerHTML = "";
-  for (let i = 0; i < 9; i++) {
-    const h = document.createElement("button");
-    h.className = "hole";
-    h.onclick = () => {
-      if (timeLeft <= 0) return;
-      if (bombs.includes(i)) {
-        score = Math.max(0, score - BOMB_PENALTY);
-        bombs = bombs.filter(x => x !== i);
-        h.classList.remove("bomb"); h.textContent = "💥";
-        updateWhack();
-        return;
-      }
-      if (i !== active) return;
-      score++;
-      h.classList.remove("up"); h.textContent = ""; active = -1;
-      updateWhack();
-      if (score >= GOAL) endWhack(true);
-    };
-    box.appendChild(h);
+const topColor = b => b[b.length - 1];
+// How many same-colored pieces are on top of a bottle
+function topRun(b) {
+  let n = 0;
+  while (n < b.length && b[b.length - 1 - n] === topColor(b)) n++;
+  return n;
+}
+function canPour(state, from, to) {
+  const a = state[from], b = state[to];
+  return from !== to && a.length > 0 && b.length < CAP && (b.length === 0 || topColor(b) === topColor(a));
+}
+function pour(state, from, to) {
+  const a = state[from], b = state[to];
+  let n = Math.min(topRun(a), CAP - b.length);
+  while (n--) b.push(a.pop());
+}
+function isSolved(state) {
+  return state.every(b => b.length === 0 || (b.length === CAP && topRun(b) === CAP));
+}
+
+// Search for a solution so we never give the player an impossible board
+function solvable(start) {
+  const seen = new Set(), stack = [start];
+  let steps = 0;
+  while (stack.length && steps++ < 200000) {
+    const st = stack.pop();
+    if (isSolved(st)) return true;
+    const key = st.map(b => b.join("")).sort().join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (let f = 0; f < st.length; f++) for (let t = 0; t < st.length; t++) {
+      if (!canPour(st, f, t)) continue;
+      // skip pointless moves: moving a finished/single-color bottle into an empty one
+      if (st[t].length === 0 && topRun(st[f]) === st[f].length) continue;
+      const next = st.map(b => b.slice());
+      pour(next, f, t);
+      stack.push(next);
+    }
   }
-  document.getElementById("whackStatus").textContent = "Press Go when you're ready.";
-  document.getElementById("whackBtn").style.display = "";
+  return false;
 }
 
-function startWhack() {
-  score = 0; timeLeft = TIME;
-  document.getElementById("whackBtn").style.display = "none";
-  updateWhack();
-  moveStar();
-  starTimer = setInterval(moveStar, SPEED);
-  clockTimer = setInterval(() => {
-    timeLeft--;
-    updateWhack();
-    if (timeLeft <= 0) endWhack(false);
-  }, 1000);
+function initSort() {
+  let state;
+  do {
+    const pieces = shuffle(SORT_COLORS.flatMap((_, c) => Array(CAP).fill(c)));
+    state = SORT_COLORS.map((_, i) => pieces.slice(i * CAP, i * CAP + CAP));
+    for (let i = 0; i < EMPTY_BOTTLES; i++) state.push([]);
+  } while (isSolved(state) || state.some(b => b.length && topRun(b) === CAP) || !solvable(state));
+  startBottles = state.map(b => b.slice());
+  restartSort();
 }
 
-function moveStar() {
-  const holes = document.querySelectorAll("#whack .hole");
-  holes.forEach(h => { h.classList.remove("up", "bomb"); h.textContent = ""; });
-  let next;
-  do { next = Math.floor(Math.random() * 9); } while (next === active);
-  active = next;
-  holes[active].classList.add("up");
-  holes[active].textContent = "⭐";
-  // 1 or 2 bombs in other holes
-  bombs = shuffle([...Array(9).keys()].filter(x => x !== active)).slice(0, 1 + Math.floor(Math.random() * 2));
-  bombs.forEach(x => { holes[x].classList.add("bomb"); holes[x].textContent = "💣"; });
+function restartSort() {
+  bottles = startBottles.map(b => b.slice());
+  sortHistory = []; selected = -1; undosLeft = MAX_UNDO; sortWon = false;
+  drawSort();
 }
 
-function updateWhack() {
-  document.getElementById("whackStatus").textContent = `⭐ ${score} / ${GOAL}   ⏱ ${timeLeft}s`;
+function undoSort() {
+  if (sortWon || !sortHistory.length || undosLeft <= 0) return;
+  bottles = sortHistory.pop();
+  undosLeft--; selected = -1;
+  drawSort();
 }
 
-function endWhack(win) {
-  clearInterval(starTimer); clearInterval(clockTimer);
-  timeLeft = 0; active = -1; bombs = [];
-  document.querySelectorAll("#whack .hole").forEach(h => { h.classList.remove("up", "bomb"); h.textContent = ""; });
-  if (win) {
-    document.getElementById("whackStatus").textContent = "🎉 You caught them all!";
-    winGame();
+function clickBottle(i) {
+  if (sortWon) return;
+  if (selected === -1) {
+    if (bottles[i].length) selected = i;
+  } else if (selected === i) {
+    selected = -1;
+  } else if (canPour(bottles, selected, i)) {
+    sortHistory.push(bottles.map(b => b.slice()));
+    pour(bottles, selected, i);
+    selected = -1;
   } else {
-    document.getElementById("whackStatus").textContent = `Time's up! You got ${score}. Try again!`;
-    const btn = document.getElementById("whackBtn");
-    btn.textContent = "Try again";
-    btn.style.display = "";
+    selected = bottles[i].length ? i : -1;
   }
+  drawSort();
+  if (isSolved(bottles)) {
+    sortWon = true;
+    document.getElementById("sortStatus").textContent = "🎉 All sorted!";
+    winGame();
+  }
+}
+
+function drawSort() {
+  const box = document.getElementById("bottles");
+  box.innerHTML = "";
+  bottles.forEach((b, i) => {
+    const el = document.createElement("button");
+    el.className = "bottle" + (i === selected ? " sel" : "") +
+      (b.length === CAP && topRun(b) === CAP ? " done" : "");
+    el.setAttribute("aria-label", "Bottle " + (i + 1));
+    b.forEach(c => {
+      const seg = document.createElement("div");
+      seg.className = "seg";
+      seg.style.background = SORT_COLORS[c];
+      el.appendChild(seg);
+    });
+    el.onclick = () => clickBottle(i);
+    box.appendChild(el);
+  });
+  document.getElementById("sortStatus").textContent =
+    `Moves: ${sortHistory.length}   ↩ Undos left: ${undosLeft}`;
 }
 
 /* ---------- GIFT BOXES ---------- */
