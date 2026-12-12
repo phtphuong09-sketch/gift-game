@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play &amp; Win a Gift!</title>
-<meta name="claude:search" content="A cheerful pastel web game with three hard mini games: a timed 3x3 sliding number puzzle, a memory card match with limited wrong guesses and a color sort puzzle where colored liquid is poured between bottles until each holds one color. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<meta name="claude:search" content="A cheerful pastel web game with three hard mini games: a timed 3x3 sliding number puzzle, a memory card match and a color sort puzzle where colored liquid is poured between bottles until each holds one color. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
 <script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
 <style>
   * { box-sizing: border-box; }
@@ -49,8 +49,8 @@
   .tile.empty { background: transparent; cursor: default; }
 
   /* Memory */
-  .memory { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
-            width: min(400px, 94vw); margin: 0 auto; }
+  .memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+            width: min(360px, 92vw); margin: 0 auto; }
   .card { aspect-ratio: 1; border: none; border-radius: 12px; font-size: 1.7rem; cursor: pointer;
           background: #9b7be0; color: transparent; transition: background .2s, transform .2s; }
   .card.open, .card.matched { background: #fff; color: initial; transform: rotateY(180deg); }
@@ -113,7 +113,7 @@
   <!-- GAME 2: MEMORY -->
   <section class="screen" id="game1">
     <h2>Game 2: Memory Match 🃏</h2>
-    <p>Find all 10 pairs. Watch out, they look alike! Only <b>6 wrong guesses</b> allowed.</p>
+    <p>Find all 6 pairs. You can make up to <b>8 wrong guesses</b>.</p>
     <div class="memory" id="memory"></div>
     <div class="status" id="memoryStatus"></div>
   </section>
@@ -122,7 +122,7 @@
   <section class="screen" id="game2">
     <h2>Game 3: Color Sort 🧪</h2>
     <p>Pour the colors so each bottle holds <b>only one color</b>. Click a bottle, then click where to pour.
-       You can only pour onto the same color or into an empty bottle. You have <b>3 undos</b>.</p>
+       You can only pour onto the same color or into an empty bottle. You can undo as many times as you like.</p>
     <div class="status" id="sortStatus"></div>
     <div class="bottles" id="bottles"></div>
     <div class="row">
@@ -301,10 +301,10 @@ function drawPuzzle() {
 }
 
 /* ---------- GAME 2: MEMORY MATCH ---------- */
-const MAX_MISSES = 6;
+const MAX_MISSES = 8;
 let flipped = [], lock = false, matches = 0, misses = 0;
 function initMemory() {
-  const icons = ["🐱","🐯","🦁","🐶","🐺","🦊","🐻","🐼","🐨","🐹"];
+  const icons = ["🍓","🐱","🌈","🎈","🍩","🦄"];
   const deck = shuffle([...icons, ...icons]);
   flipped = []; lock = false; matches = 0; misses = 0;
   const ms = document.getElementById("memoryStatus");
@@ -348,8 +348,8 @@ function initMemory() {
 }
 
 /* ---------- GAME 3: COLOR SORT ---------- */
-const SORT_COLORS = ["#ff4d6d", "#ffb703", "#3a86ff", "#2ec4b6", "#9b5de5", "#fb8500"];
-const CAP = 4, EMPTY_BOTTLES = 2, MAX_UNDO = 3;
+const SORT_COLORS = ["#ff4d6d", "#ffb703", "#3a86ff", "#2ec4b6"];
+const CAP = 4, EMPTY_BOTTLES = 2, MAX_UNDO = Infinity;
 let bottles = [], startBottles = [], sortHistory = [], selected = -1, undosLeft = MAX_UNDO, sortWon = false;
 
 const topColor = b => b[b.length - 1];
@@ -457,7 +457,7 @@ function drawSort() {
     box.appendChild(el);
   });
   document.getElementById("sortStatus").textContent =
-    `Moves: ${sortHistory.length}   ↩ Undos left: ${undosLeft}`;
+    `Moves: ${sortHistory.length}`;
 }
 
 /* ---------- GIFT BOXES ---------- */
