@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play &amp; Win a Gift!</title>
-<meta name="claude:search" content="A cheerful pastel web game with three hard mini games: a timed 4x4 sliding number puzzle, a memory card match with limited wrong guesses and a color sort puzzle where colored liquid is poured between bottles until each holds one color. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<meta name="claude:search" content="A cheerful pastel web game with three hard mini games: a timed 3x3 sliding number puzzle, a memory card match with limited wrong guesses and a color sort puzzle where colored liquid is poured between bottles until each holds one color. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
 <script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
 <style>
   * { box-sizing: border-box; }
@@ -40,10 +40,10 @@
   .status { min-height: 1.6em; font-weight: bold; margin: 12px 0; }
 
   /* Puzzle */
-  .puzzle { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  .puzzle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
             width: min(330px, 90vw); aspect-ratio: 1; margin: 0 auto;
             background: #fff; padding: 6px; border-radius: 14px; }
-  .tile { border: none; border-radius: 10px; font: inherit; font-size: 1.6rem; font-weight: bold;
+  .tile { border: none; border-radius: 10px; font: inherit; font-size: 2rem; font-weight: bold;
           color: white; cursor: pointer; transition: transform .1s; }
   .tile:hover { transform: scale(.96); }
   .tile.empty { background: transparent; cursor: default; }
@@ -103,7 +103,7 @@
   <!-- GAME 1: PUZZLE -->
   <section class="screen" id="game0">
     <h2>Game 1: Sliding Puzzle 🧩</h2>
-    <p>Put the tiles in order from 1 to 15 in <b>4 minutes</b>. Click a tile next to the empty space to move it.</p>
+    <p>Put the tiles in order from 1 to 8 in <b>4 minutes</b>. Click a tile next to the empty space to move it.</p>
     <div class="status" id="puzzleClock"></div>
     <div class="puzzle" id="puzzle"></div>
     <div class="status" id="puzzleStatus"></div>
@@ -225,7 +225,7 @@ const shuffle = arr => {
 };
 
 /* ---------- GAME 1: SLIDING PUZZLE (4x4, timed) ---------- */
-const N = 4, PUZZLE_TIME = 240;
+const N = 3, PUZZLE_TIME = 240;
 const SOLVED = [...Array(N * N - 1).keys()].map(i => i + 1).concat(0).join();
 let tiles = [], puzzleLeft = 0, puzzleTimer = null;
 const COLORS = ["#ff8fab","#ffb36b","#ffd56b","#7bd389","#5ec8e5","#7b9be0","#b18ae0","#e07bc4",
