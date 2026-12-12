@@ -159,6 +159,15 @@ const PRIZES = [
   "💌 A sweet love letter",
   "🍦 Ice cream treat",
 ];
+
+// A box with this text has no gift inside
+const GOOD_LUCK = "🍀 Good luck";
+
+// Fixed boxes for a game (game 1 = 0, game 2 = 1, game 3 = 2).
+// The order is shuffled each time. Games not listed here use random PRIZES.
+const GAME_GIFTS = {
+  0: [GOOD_LUCK, GOOD_LUCK, "👠 Rick Owens Kiss Heels"],
+};
 /* ===================================== */
 
 const GAME_COUNT = 3;
@@ -450,8 +459,9 @@ function showGifts() {
   document.getElementById("nextBtn").style.display = "none";
 
   // Use prizes the player hasn't won yet
-  const left = shuffle(PRIZES.filter(p => !won.includes(p)));
-  const contents = left.slice(0, 3);
+  const contents = GAME_GIFTS[current]
+    ? shuffle([...GAME_GIFTS[current]])
+    : shuffle(PRIZES.filter(p => !won.includes(p))).slice(0, 3);
   let picked = false;
 
   contents.forEach((prize, i) => {
@@ -467,7 +477,7 @@ function showGifts() {
         g.classList.add("opened");
         g.querySelector(".box").textContent = "🎊";
         g.querySelector(".label").textContent = prize;
-        won.push(prize);
+        if (prize !== GOOD_LUCK) won.push(prize);
         // Show what was in the other boxes
         box.querySelectorAll(".gift").forEach((o, j) => {
           if (o !== g) {
@@ -476,7 +486,9 @@ function showGifts() {
             o.querySelector(".label").textContent = contents[j];
           }
         });
-        document.getElementById("giftStatus").textContent = "You got: " + prize;
+        document.getElementById("giftStatus").textContent = prize === GOOD_LUCK
+          ? "No gift in this box... 🍀 Good luck next time!"
+          : "You got: " + prize;
         const nb = document.getElementById("nextBtn");
         nb.textContent = current + 1 < GAME_COUNT ? "Next game ▶" : "See my gifts ▶";
         nb.style.display = "";
@@ -490,7 +502,9 @@ function showGifts() {
 function showEnd() {
   current = GAME_COUNT;
   show("end");
-  document.getElementById("prizeList").innerHTML = won.map(p => `<li>${p}</li>`).join("");
+  document.getElementById("prizeList").innerHTML = won.length
+    ? won.map(p => `<li>${p}</li>`).join("")
+    : `<li>${GOOD_LUCK}! No gifts this time.</li>`;
 }
 
 drawProgress();
