@@ -76,11 +76,14 @@
   .gift .box { font-size: 4.5rem; transition: transform .2s; }
   .gift:hover .box { transform: rotate(-8deg) scale(1.1); }
   .gift.opened .box, .gift.other .box { transform: none; }
-  .gift .label { font-weight: bold; min-height: 2.6em; }
+  .gift .label { font-weight: bold; min-height: 2.6em; font-size: .9rem; }
   .gift.other { opacity: .45; cursor: default; }
   .gift.shake .box { animation: shake .5s ease 2; }
   @keyframes shake { 25% { transform: rotate(12deg); } 75% { transform: rotate(-12deg); } }
 
+  .gift .thumb { height: 90px; width: 90px; object-fit: contain; background: #fff; border-radius: 12px; }
+  .reveal { display: block; width: min(260px, 70vw); margin: 12px auto; background: #fff;
+            border-radius: 16px; padding: 8px; animation: pop .5s ease; }
   .prize-list { list-style: none; padding: 0; font-size: 1.2rem; }
   .prize-list li { background: #fff; margin: 8px auto; padding: 10px; border-radius: 12px; max-width: 320px; }
 </style>
@@ -168,6 +171,13 @@ const GOOD_LUCK = "🍀 Good luck";
 const GAME_GIFTS = {
   0: [GOOD_LUCK, GOOD_LUCK, "👠 Rick Owens Kiss Heels"],
 };
+
+// Pictures shown when a gift is revealed (put the image files in the images folder)
+const GIFT_IMAGES = {
+  "👠 Rick Owens Kiss Heels": "images/kiss-heels.webp",
+};
+const giftPic = (prize, cls) =>
+  GIFT_IMAGES[prize] ? `<img class="${cls}" src="${GIFT_IMAGES[prize]}" alt="${prize}">` : "";
 /* ===================================== */
 
 const GAME_COUNT = 3;
@@ -475,20 +485,20 @@ function showGifts() {
       setTimeout(() => {
         g.classList.remove("shake");
         g.classList.add("opened");
-        g.querySelector(".box").textContent = "🎊";
+        g.querySelector(".box").innerHTML = giftPic(prize, "thumb") || "🎊";
         g.querySelector(".label").textContent = prize;
         if (prize !== GOOD_LUCK) won.push(prize);
         // Show what was in the other boxes
         box.querySelectorAll(".gift").forEach((o, j) => {
           if (o !== g) {
             o.classList.add("other");
-            o.querySelector(".box").textContent = "📦";
+            o.querySelector(".box").innerHTML = giftPic(contents[j], "thumb") || "📦";
             o.querySelector(".label").textContent = contents[j];
           }
         });
-        document.getElementById("giftStatus").textContent = prize === GOOD_LUCK
+        document.getElementById("giftStatus").innerHTML = prize === GOOD_LUCK
           ? "No gift in this box... 🍀 Good luck next time!"
-          : "You got: " + prize;
+          : "You got: " + prize + giftPic(prize, "reveal");
         const nb = document.getElementById("nextBtn");
         nb.textContent = current + 1 < GAME_COUNT ? "Next game ▶" : "See my gifts ▶";
         nb.style.display = "";
@@ -503,7 +513,7 @@ function showEnd() {
   current = GAME_COUNT;
   show("end");
   document.getElementById("prizeList").innerHTML = won.length
-    ? won.map(p => `<li>${p}</li>`).join("")
+    ? won.map(p => `<li>${giftPic(p, "reveal")}${p}</li>`).join("")
     : `<li>${GOOD_LUCK}! No gifts this time.</li>`;
 }
 
