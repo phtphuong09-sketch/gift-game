@@ -170,11 +170,13 @@ const GOOD_LUCK = "🍀 Good luck";
 // The order is shuffled each time. Games not listed here use random PRIZES.
 const GAME_GIFTS = {
   0: [GOOD_LUCK, GOOD_LUCK, "👠 Rick Owens Kiss Heels"],
+  1: [GOOD_LUCK, GOOD_LUCK, "⌚ Cartier Santos"],
 };
 
 // Pictures shown when a gift is revealed (put the image files in the images folder)
 const GIFT_IMAGES = {
   "👠 Rick Owens Kiss Heels": "images/kiss-heels.webp",
+  "⌚ Cartier Santos": "images/cartier-santos.webp",
 };
 const giftPic = (prize, cls) =>
   GIFT_IMAGES[prize] ? `<img class="${cls}" src="${GIFT_IMAGES[prize]}" alt="${prize}">` : "";
