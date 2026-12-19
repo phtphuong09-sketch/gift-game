@@ -126,7 +126,7 @@
   <section class="screen" id="game2">
     <h2>Game 3: Color Sort 🧪</h2>
     <p>Pour the colors so each bottle holds <b>only one color</b>. Click a bottle, then click where to pour.
-       You can only pour onto the same color or into an empty bottle. You can undo as many times as you like.</p>
+       You can only pour onto the same color or into an empty bottle. You only have <b>3 undos</b>.</p>
     <div class="status" id="sortStatus"></div>
     <div class="bottles" id="bottles"></div>
     <div class="row">
@@ -360,8 +360,8 @@ function initMemory() {
 }
 
 /* ---------- GAME 3: COLOR SORT ---------- */
-const SORT_COLORS = ["#ff4d6d", "#ffb703", "#3a86ff", "#2ec4b6"];
-const CAP = 4, EMPTY_BOTTLES = 2, MAX_UNDO = Infinity;
+const SORT_COLORS = ["#ff4d6d", "#ffb703", "#3a86ff", "#2ec4b6", "#9b5de5", "#fb8500"];
+const CAP = 4, EMPTY_BOTTLES = 2, MAX_UNDO = 3;
 let bottles = [], startBottles = [], sortHistory = [], selected = -1, undosLeft = MAX_UNDO, sortWon = false;
 
 const topColor = b => b[b.length - 1];
@@ -469,7 +469,7 @@ function drawSort() {
     box.appendChild(el);
   });
   document.getElementById("sortStatus").textContent =
-    `Moves: ${sortHistory.length}`;
+    `Moves: ${sortHistory.length}   ↩ Undos left: ${undosLeft}`;
 }
 
 /* ---------- GIFT BOXES ---------- */
