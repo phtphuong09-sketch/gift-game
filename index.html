@@ -88,9 +88,6 @@
                max-width: 320px; margin: 24px auto 16px; padding: 18px 16px 10px; }
   .call-card p { margin: 6px 0; font-size: 1.1rem; }
   .call-card .call-title { font-size: 1.4rem; font-weight: bold; color: #ff5d8f; }
-  .call-icon { font-size: 3rem; animation: ring 1.2s ease-in-out infinite; display: inline-block; }
-  @keyframes ring { 0%, 50%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-15deg); } 20%, 40% { transform: rotate(15deg); } }
-  @media (prefers-reduced-motion: reduce) { .call-icon { animation: none; } }
   .prize-list { list-style: none; padding: 0; font-size: 1.2rem; }
   .prize-list li { background: #fff; margin: 8px auto; padding: 10px; border-radius: 12px; max-width: 320px; }
 </style>
@@ -153,7 +150,6 @@
     <p>Here are your gifts:</p>
     <ul class="prize-list" id="prizeList"></ul>
     <div class="call-card">
-      <div class="call-icon">📞</div>
       <p class="call-title">Want more gifts?</p>
       <p>Give me a call! 💕</p>
     </div>
