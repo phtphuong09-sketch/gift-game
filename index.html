@@ -4,119 +4,155 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play &amp; Win a Gift!</title>
-<meta name="claude:search" content="A cheerful pastel web game with three hard mini games: a timed 3x3 sliding number puzzle, a memory card match and a color sort puzzle where colored liquid is poured between bottles until each holds one color. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<meta name="claude:search" content="A 16-bit retro pixel-art web game in a dark console style with three mini games: a timed 3x3 sliding number puzzle, a memory card match and a color sort puzzle where colored liquid is poured between bottles until each holds one color. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
 <script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; }
+  /* 16-bit palette */
+  :root {
+    --bg: #1a1c2c; --panel: #29366f; --panel2: #333c57; --line: #0d0e17;
+    --ink: #f4f4f4; --muted: #94b0c2; --pink: #ff77a8; --pink-dk: #b13e53;
+    --yellow: #ffcd75; --green: #38b764; --red: #e43b44; --blue: #41a6f6;
+    --pixel: "Press Start 2P", "Courier New", monospace;
+    --text: "VT323", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; border-radius: 0 !important; }
+  html { color-scheme: dark; }
   body {
     margin: 0; min-height: 100vh;
-    font-family: "Trebuchet MS", system-ui, sans-serif;
-    background: linear-gradient(160deg, #ffe3ec, #e3f0ff);
-    color: #3a2c4a;
+    font-family: var(--text); font-size: 22px; line-height: 1.2;
+    background: var(--bg) repeating-linear-gradient(0deg, transparent 0 4px, rgba(255,255,255,.025) 4px 8px);
+    color: var(--ink);
     display: flex; justify-content: center; align-items: flex-start;
   }
+  /* CRT scanlines */
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
   main { width: 100%; max-width: 520px; padding: 24px 16px 48px; text-align: center; }
-  h1 { margin: 8px 0 4px; font-size: 2rem; }
-  .sub { margin: 0 0 20px; color: #6b5a7a; }
+  h1, h2, button, .dot, .tile { font-family: var(--pixel); }
+  h1 { margin: 8px 0 10px; font-size: 22px; line-height: 1.4; color: var(--yellow);
+       text-shadow: 3px 3px 0 var(--pink-dk); display: flex; align-items: center; justify-content: center; gap: 12px; }
+  h1 svg { width: 32px; height: 32px; }
+  h2 { font-size: 13px; line-height: 1.7; color: var(--yellow); text-shadow: 2px 2px 0 var(--line); margin: 18px 0 10px; }
+  p { margin: 8px 0; }
+  b { color: var(--pink); font-weight: normal; }
+  .sub { margin: 0 0 20px; color: var(--muted); }
   .screen { display: none; }
-  .screen.active { display: block; animation: pop .3s ease; }
-  @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .screen.active { display: block; animation: pop .3s steps(3); }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* Pixel frame: notched corners like old consoles */
+  .frame { box-shadow: 0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
 
   button.big {
-    font: inherit; font-size: 1.1rem; font-weight: bold;
-    padding: 12px 28px; border: none; border-radius: 999px; cursor: pointer;
-    background: #ff5d8f; color: white; box-shadow: 0 4px 0 #c83d6b;
-    margin: 8px;
+    font-size: 12px; line-height: 1.4; padding: 14px 18px; border: none; cursor: pointer; margin: 12px 8px;
+    background: var(--pink); color: var(--ink); text-shadow: 2px 2px 0 var(--pink-dk);
+    box-shadow: inset -4px -4px 0 0 var(--pink-dk), inset 4px 4px 0 0 #ffb3cf,
+                0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line);
   }
-  button.big:active { transform: translateY(3px); box-shadow: 0 1px 0 #c83d6b; }
-  button.ghost { background: #fff; color: #ff5d8f; box-shadow: 0 4px 0 #f1c3d3; }
+  button.big:active { transform: translateY(4px);
+    box-shadow: inset 4px 4px 0 0 var(--pink-dk), 0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
+  button.ghost { background: var(--panel2); text-shadow: 2px 2px 0 var(--line);
+    box-shadow: inset -4px -4px 0 0 #1f2438, inset 4px 4px 0 0 #566c86,
+                0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
+  button:focus-visible { outline: 4px solid var(--yellow); outline-offset: 6px; }
+  .blink { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
 
-  .progress { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
-  .dot { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center;
-         font-weight: bold; color: #b9a7c7; border: 3px solid #e6d8f0; }
-  .dot.done { background: #7bd389; border-color: #4fb062; color: white; }
-  .dot.now { border-color: #ff5d8f; color: #ff5d8f; }
+  .progress { display: flex; justify-content: center; gap: 14px; margin-bottom: 16px; }
+  .dot { width: 32px; height: 32px; background: var(--panel2); display: grid; place-items: center;
+         font-size: 11px; color: var(--muted);
+         box-shadow: inset -3px -3px 0 0 #1f2438, 0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line); }
+  .dot.done { background: var(--green); color: var(--ink); box-shadow: inset -3px -3px 0 0 #257179, 0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line); }
+  .dot.now { background: var(--pink); color: var(--ink); }
 
-  .status { min-height: 1.6em; font-weight: bold; margin: 12px 0; }
+  .status { min-height: 1.3em; margin: 12px 0; color: var(--yellow); font-size: 24px; }
+  .lose { color: var(--red); }
 
   /* Puzzle */
   .puzzle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-            width: min(330px, 90vw); aspect-ratio: 1; margin: 0 auto;
-            background: #fff; padding: 6px; border-radius: 14px; }
-  .tile { border: none; border-radius: 10px; font: inherit; font-size: 2rem; font-weight: bold;
-          color: white; cursor: pointer; transition: transform .1s; }
-  .tile:hover { transform: scale(.96); }
-  .tile.empty { background: transparent; cursor: default; }
+            width: min(312px, 86vw); aspect-ratio: 1; margin: 12px auto; background: var(--line); padding: 6px; }
+  .tile { border: none; font-size: 22px; color: var(--ink); cursor: pointer; text-shadow: 2px 2px 0 rgba(0,0,0,.45);
+          box-shadow: inset -5px -5px 0 0 rgba(0,0,0,.3), inset 5px 5px 0 0 rgba(255,255,255,.3); }
+  .tile:active { box-shadow: inset 5px 5px 0 0 rgba(0,0,0,.3); }
+  .tile.empty { background: var(--bg); box-shadow: none; cursor: default; }
 
   /* Memory */
-  .memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
-            width: min(360px, 92vw); margin: 0 auto; }
-  .card { aspect-ratio: 1; border: none; border-radius: 12px; font-size: 1.7rem; cursor: pointer;
-          background: #9b7be0; color: transparent; transition: background .2s, transform .2s; }
-  .card.open, .card.matched { background: #fff; color: initial; transform: rotateY(180deg); }
-  .card.matched { background: #d9f7df; }
+  .memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+            width: min(340px, 88vw); margin: 12px auto; }
+  .card { aspect-ratio: 1; border: none; font-size: 30px; cursor: pointer; color: transparent;
+          background: repeating-conic-gradient(var(--pink-dk) 0 25%, #5d275d 0 50%) 0 0 / 12px 12px;
+          box-shadow: inset -4px -4px 0 0 rgba(0,0,0,.35), inset 4px 4px 0 0 rgba(255,255,255,.2),
+                      0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
+  .card.open, .card.matched { background: var(--ink); color: initial; animation: flip .2s steps(2); }
+  .card.matched { background: #a7f070; }
+  @keyframes flip { from { transform: scaleX(0); } to { transform: none; } }
 
   /* Color sort */
   .bottles { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 6px;
-             max-width: 420px; margin: 0 auto; padding: 10px 0 4px; }
-  .bottle { width: 38px; height: 168px; padding: 4px; border: 3px solid #6b5a7a; border-top: none;
-            border-radius: 0 0 22px 22px; background: rgba(255,255,255,.65); cursor: pointer;
-            display: flex; flex-direction: column-reverse; gap: 2px; transition: transform .15s; }
-  .bottle.sel { transform: translateY(-14px); border-color: #ff5d8f; }
-  .bottle.done { border-color: #4fb062; }
-  .seg { height: 38px; flex: none; border-radius: 4px; }
-  .seg:first-child { border-radius: 4px 4px 18px 18px; }
+             max-width: 420px; margin: 0 auto; padding: 20px 0 4px; }
+  .bottle { width: 38px; height: 168px; padding: 3px; border: 4px solid var(--muted); border-top: none; cursor: pointer;
+            background: rgba(148,176,194,.12); display: flex; flex-direction: column-reverse; gap: 2px; }
+  .bottle.sel { transform: translateY(-16px); border-color: var(--yellow); }
+  .bottle.done { border-color: var(--green); }
+  .seg { height: 38px; flex: none; box-shadow: inset -4px -4px 0 0 rgba(0,0,0,.28), inset 4px 4px 0 0 rgba(255,255,255,.28); }
   .row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
-  .lose { color: #d43d6a; }
 
   /* Gifts */
-  .gifts { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 20px 0; }
-  .gift { width: 120px; height: 140px; border: none; background: none; cursor: pointer; font: inherit;
-          display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
-  .gift .box { font-size: 4.5rem; transition: transform .2s; }
-  .gift:hover .box { transform: rotate(-8deg) scale(1.1); }
-  .gift.opened .box, .gift.other .box { transform: none; }
-  .gift .label { font-weight: bold; min-height: 2.6em; font-size: .9rem; }
+  .gifts { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; margin: 20px 0; }
+  .gift { width: 120px; min-height: 150px; border: none; background: none; cursor: pointer; font-family: var(--text); color: var(--ink);
+          display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+  .gift .box { display: grid; place-items: center; width: 96px; height: 96px; }
+  .gift .box svg { width: 96px; height: 96px; }
+  .gift:hover .box { animation: hop .4s steps(2) infinite alternate; }
+  .gift.opened .box, .gift.other .box { animation: none; }
+  .gift .label { min-height: 2.4em; font-size: 20px; }
   .gift.other { opacity: .45; cursor: default; }
-  .gift.shake .box { animation: shake .5s ease 2; }
-  @keyframes shake { 25% { transform: rotate(12deg); } 75% { transform: rotate(-12deg); } }
+  .gift.shake .box { animation: shake .25s steps(2) 4; }
+  @keyframes hop { to { transform: translateY(-6px); } }
+  @keyframes shake { 0% { transform: translateX(-6px); } 100% { transform: translateX(6px); } }
 
-  .gift .thumb { height: 90px; width: 90px; object-fit: contain; background: #fff; border-radius: 12px; }
-  .reveal { display: block; width: min(260px, 70vw); margin: 12px auto; background: #fff;
-            border-radius: 16px; padding: 8px; animation: pop .5s ease; }
-  .call-card { background: #fff; border: 3px dashed #ff5d8f; border-radius: 20px;
-               max-width: 320px; margin: 24px auto 16px; padding: 18px 16px 10px; }
-  .call-card p { margin: 6px 0; font-size: 1.1rem; }
-  .call-card .call-title { font-size: 1.4rem; font-weight: bold; color: #ff5d8f; }
-  .prize-list { list-style: none; padding: 0; font-size: 1.2rem; }
-  .prize-list li { background: #fff; margin: 8px auto; padding: 10px; border-radius: 12px; max-width: 320px; }
+  img.px { image-rendering: pixelated; image-rendering: crisp-edges; background: var(--ink); }
+  .gift .thumb { height: 96px; width: 96px; object-fit: contain; padding: 4px; }
+  .reveal { display: block; width: min(256px, 70vw); margin: 16px auto; padding: 6px; animation: pop .4s steps(3); }
+  .call-card { background: var(--panel); max-width: 320px; margin: 28px auto 16px; padding: 16px;
+               box-shadow: inset -4px -4px 0 0 #1f2a5a, inset 4px 4px 0 0 #3b5dc9,
+                           0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
+  .call-card p { margin: 6px 0; font-size: 24px; }
+  .call-card .call-title { font-family: var(--pixel); font-size: 13px; line-height: 1.6; color: var(--yellow); }
+  .prize-list { list-style: none; padding: 0; font-size: 24px; }
+  .prize-list li { background: var(--panel); margin: 16px auto; padding: 12px; max-width: 320px;
+                   box-shadow: 0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>🎁 Play &amp; Win 🎁</h1>
+  <h1><span id="logoL"></span>PLAY &amp; WIN<span id="logoR"></span></h1>
   <p class="sub">Win a mini game, then pick a gift box!</p>
   <div class="progress" id="progress"></div>
 
   <!-- START -->
   <section class="screen active" id="start">
     <p>There are <b>3 mini games</b>. Each time you win, you get to open one gift box.</p>
-    <button class="big" onclick="startGame(0)">Start ▶</button>
+    <button class="big blink" onclick="startGame(0)">PRESS START</button>
   </section>
 
   <!-- GAME 1: PUZZLE -->
   <section class="screen" id="game0">
-    <h2>Game 1: Sliding Puzzle 🧩</h2>
+    <h2>GAME 1<br>SLIDING PUZZLE</h2>
     <p>Put the tiles in order from 1 to 8 in <b>4 minutes</b>. Click a tile next to the empty space to move it.</p>
     <div class="status" id="puzzleClock"></div>
     <div class="puzzle" id="puzzle"></div>
     <div class="status" id="puzzleStatus"></div>
-    <button class="big ghost" onclick="initPuzzle()">Restart</button>
+    <button class="big ghost" onclick="initPuzzle()">RESTART</button>
   </section>
 
   <!-- GAME 2: MEMORY -->
   <section class="screen" id="game1">
-    <h2>Game 2: Memory Match 🃏</h2>
+    <h2>GAME 2<br>MEMORY MATCH</h2>
     <p>Find all 6 pairs. You can make up to <b>8 wrong guesses</b>.</p>
     <div class="memory" id="memory"></div>
     <div class="status" id="memoryStatus"></div>
@@ -124,36 +160,36 @@
 
   <!-- GAME 3: COLOR SORT -->
   <section class="screen" id="game2">
-    <h2>Game 3: Color Sort 🧪</h2>
+    <h2>GAME 3<br>COLOR SORT</h2>
     <p>Pour the colors so each bottle holds <b>only one color</b>. Click a bottle, then click where to pour.
        You can only pour onto the same color or into an empty bottle. You only have <b>3 undos</b>.</p>
     <div class="status" id="sortStatus"></div>
     <div class="bottles" id="bottles"></div>
     <div class="row">
-      <button class="big ghost" onclick="undoSort()">↩ Undo</button>
-      <button class="big ghost" onclick="restartSort()">Restart</button>
-      <button class="big ghost" onclick="initSort()">New puzzle</button>
+      <button class="big ghost" onclick="undoSort()">UNDO</button>
+      <button class="big ghost" onclick="restartSort()">RESTART</button>
+      <button class="big ghost" onclick="initSort()">NEW</button>
     </div>
   </section>
 
   <!-- GIFT PICK -->
   <section class="screen" id="giftScreen">
-    <h2>🎉 You won! Pick a gift box 🎉</h2>
+    <h2>YOU WIN!<br>PICK A GIFT BOX</h2>
     <div class="gifts" id="gifts"></div>
     <div class="status" id="giftStatus"></div>
-    <button class="big" id="nextBtn" style="display:none" onclick="nextStep()">Next ▶</button>
+    <button class="big" id="nextBtn" style="display:none" onclick="nextStep()">NEXT</button>
   </section>
 
   <!-- END -->
   <section class="screen" id="end">
-    <h2>🏆 All done! 🏆</h2>
+    <h2>ALL CLEAR!</h2>
     <p>Here are your gifts:</p>
     <ul class="prize-list" id="prizeList"></ul>
     <div class="call-card">
-      <p class="call-title">Want more gifts?</p>
+      <p class="call-title">WANT MORE GIFTS?</p>
       <p>Give me a call! 💕</p>
     </div>
-    <button class="big" onclick="location.reload()">Play again</button>
+    <button class="big" onclick="location.reload()">PLAY AGAIN</button>
   </section>
 </main>
 
@@ -184,12 +220,18 @@ const GAME_GIFTS = {
 
 // Pictures shown when a gift is revealed (put the image files in the images folder)
 const GIFT_IMAGES = {
-  "🧸 Phiếu Bé Ngoan": "images/phieu-be-ngoan.webp",
-  "👠 Rick Owens Kiss Heels": "images/kiss-heels.webp",
-  "⌚ Cartier Santos": "images/cartier-santos.webp",
+  "🧸 Phiếu Bé Ngoan": "images/phieu-be-ngoan-16bit.png",
+  "👠 Rick Owens Kiss Heels": "images/kiss-heels-16bit.png",
+  "⌚ Cartier Santos": "images/cartier-santos-16bit.png",
 };
 const giftPic = (prize, cls) =>
-  GIFT_IMAGES[prize] ? `<img class="${cls}" src="${GIFT_IMAGES[prize]}" alt="${prize}">` : "";
+  GIFT_IMAGES[prize] ? `<img class="px ${cls}" src="${GIFT_IMAGES[prize]}" alt="${prize}">` : "";
+
+// 16-bit pixel art gift boxes
+const GIFT_SVG = '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="1" width="3" height="3" fill="#ffcd75"/><rect x="9" y="1" width="3" height="3" fill="#ffcd75"/><rect x="5" y="2" width="1" height="1" fill="#1a1c2c"/><rect x="10" y="2" width="1" height="1" fill="#1a1c2c"/><rect x="7" y="2" width="2" height="2" fill="#ef7d57"/><rect x="1" y="4" width="14" height="3" fill="#e43b44"/><rect x="1" y="4" width="14" height="1" fill="#ff77a8"/><rect x="2" y="7" width="12" height="8" fill="#b13e53"/><rect x="2" y="7" width="12" height="1" fill="#5d275d"/><rect x="13" y="7" width="1" height="8" fill="#5d275d"/><rect x="2" y="14" width="12" height="1" fill="#5d275d"/><rect x="7" y="4" width="2" height="11" fill="#ffcd75"/><rect x="8" y="4" width="1" height="11" fill="#ef7d57"/></svg>';
+const OPEN_SVG = '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="1" width="9" height="3" fill="#e43b44" transform="rotate(-20 4 2)"/><rect x="2" y="7" width="12" height="8" fill="#b13e53"/><rect x="2" y="7" width="12" height="2" fill="#333c57"/><rect x="13" y="7" width="1" height="8" fill="#5d275d"/><rect x="2" y="14" width="12" height="1" fill="#5d275d"/><rect x="7" y="9" width="2" height="6" fill="#ffcd75"/><rect x="11" y="2" width="1" height="3" fill="#73eff7"/><rect x="10" y="3" width="3" height="1" fill="#73eff7"/><rect x="14" y="4" width="1" height="1" fill="#73eff7"/></svg>';
+document.getElementById("logoL").innerHTML = GIFT_SVG;
+document.getElementById("logoR").innerHTML = GIFT_SVG;
 /* ===================================== */
 
 const GAME_COUNT = 3;
@@ -240,8 +282,8 @@ const shuffle = arr => {
 const N = 3, PUZZLE_TIME = 240;
 const SOLVED = [...Array(N * N - 1).keys()].map(i => i + 1).concat(0).join();
 let tiles = [], puzzleLeft = 0, puzzleTimer = null;
-const COLORS = ["#ff8fab","#ffb36b","#ffd56b","#7bd389","#5ec8e5","#7b9be0","#b18ae0","#e07bc4",
-                "#f27979","#e0a24f","#a6c94b","#3fb6a8","#4f8fe0","#8a6fe0","#d45fa8"];
+const COLORS = ["#e43b44","#ef7d57","#d9a03a","#38b764","#257179","#3b5dc9","#41a6f6","#b13e53",
+                "#5d275d","#a7f070","#73eff7","#29366f","#566c86","#ff77a8","#ffcd75"];
 
 function initPuzzle() {
   tiles = SOLVED.split(",").map(Number);
@@ -360,7 +402,7 @@ function initMemory() {
 }
 
 /* ---------- GAME 3: COLOR SORT ---------- */
-const SORT_COLORS = ["#ff4d6d", "#ffb703", "#3a86ff", "#2ec4b6", "#9b5de5", "#fb8500"];
+const SORT_COLORS = ["#e43b44", "#ffcd75", "#41a6f6", "#38b764", "#b55dd6", "#ef7d57"];
 const CAP = 4, EMPTY_BOTTLES = 2, MAX_UNDO = 3;
 let bottles = [], startBottles = [], sortHistory = [], selected = -1, undosLeft = MAX_UNDO, sortWon = false;
 
@@ -489,7 +531,7 @@ function showGifts() {
   contents.forEach((prize, i) => {
     const g = document.createElement("button");
     g.className = "gift";
-    g.innerHTML = `<span class="box">🎁</span><span class="label">Box ${i + 1}</span>`;
+    g.innerHTML = `<span class="box">${GIFT_SVG}</span><span class="label">BOX ${i + 1}</span>`;
     g.onclick = () => {
       if (picked) return;
       picked = true;
@@ -497,14 +539,14 @@ function showGifts() {
       setTimeout(() => {
         g.classList.remove("shake");
         g.classList.add("opened");
-        g.querySelector(".box").innerHTML = giftPic(prize, "thumb") || "🎊";
+        g.querySelector(".box").innerHTML = giftPic(prize, "thumb") || OPEN_SVG;
         g.querySelector(".label").textContent = prize;
         if (prize !== GOOD_LUCK) won.push(prize);
         // Show what was in the other boxes
         box.querySelectorAll(".gift").forEach((o, j) => {
           if (o !== g) {
             o.classList.add("other");
-            o.querySelector(".box").innerHTML = giftPic(contents[j], "thumb") || "📦";
+            o.querySelector(".box").innerHTML = giftPic(contents[j], "thumb") || OPEN_SVG;
             o.querySelector(".label").textContent = contents[j];
           }
         });
@@ -512,7 +554,7 @@ function showGifts() {
           ? "No gift in this box... 🍀 Good luck next time!"
           : "You got: " + prize + giftPic(prize, "reveal");
         const nb = document.getElementById("nextBtn");
-        nb.textContent = current + 1 < GAME_COUNT ? "Next game ▶" : "See my gifts ▶";
+        nb.textContent = current + 1 < GAME_COUNT ? "NEXT GAME" : "SEE MY GIFTS";
         nb.style.display = "";
         drawProgress();
       }, 1000);
