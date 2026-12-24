@@ -166,7 +166,7 @@
   <!-- GAME 3: JIGSAW PUZZLE -->
   <section class="screen" id="game2">
     <h2>GAME 3<br>JIGSAW PUZZLE</h2>
-    <p>Drag the pieces from the tray onto the board to finish the photo in <b>4 minutes</b>.
+    <p>Drag the pieces from the tray onto the board to finish the photo in <b>6 minutes</b>.
        A piece clicks in when it's in the right spot. You can <b>peek</b> only 3 times.</p>
     <div class="status" id="photoClock"></div>
     <div class="jig" id="jig"></div>
@@ -407,11 +407,12 @@ function initMemory() {
 }
 
 /* ---------- GAME 3: JIGSAW PUZZLE ---------- */
-// The photo is 600 x 800 pixels; it is cut into 4 x 4 jigsaw pieces at full quality.
+// The photo is 600 x 800 pixels; it is cut into 4 x 8 = 32 jigsaw pieces at full quality.
 const PHOTO_SRC = "images/photo-puzzle.webp";
-const JN = 4, IMG_W = 600, IMG_H = 800, CW = IMG_W / JN, CH = IMG_H / JN, TAB = 36;
+const JC = 4, JR = 8;                               // 4 across x 8 down = 32 pieces
+const IMG_W = 600, IMG_H = 800, CW = IMG_W / JC, CH = IMG_H / JR, TAB = 26;
 const PW = CW + 2 * TAB, PH = CH + 2 * TAB;          // piece canvas size (low-res)
-const PHOTO_TIME = 240, PEEKS = 3, TRAY_SCALE = 0.42, TRAY_COLS = 7;
+const PHOTO_TIME = 360, PEEKS = 3, TRAY_SCALE = 0.5, TRAY_COLS = 7;
 const photoImg = new Image();
 photoImg.src = PHOTO_SRC;
 
@@ -445,8 +446,8 @@ function initPhoto() {
   box.innerHTML = "";
   // Random knobs and holes; neighbours always fit together
   const flip = () => (Math.random() < 0.5 ? 1 : -1);
-  const hz = [...Array(JN + 1)].map((_, r) => [...Array(JN)].map(() => (r === 0 || r === JN ? 0 : flip())));
-  const vt = [...Array(JN)].map(() => [...Array(JN + 1)].map((_, c) => (c === 0 || c === JN ? 0 : flip())));
+  const hz = [...Array(JR + 1)].map((_, r) => [...Array(JC)].map(() => (r === 0 || r === JR ? 0 : flip())));
+  const vt = [...Array(JR)].map(() => [...Array(JC + 1)].map((_, c) => (c === 0 || c === JC ? 0 : flip())));
 
   const board = document.createElement("canvas");
   board.className = "board"; board.width = IMG_W; board.height = IMG_H;
@@ -458,7 +459,7 @@ function initPhoto() {
   box.append(board, tray);
 
   pieces = [];
-  for (let r = 0; r < JN; r++) for (let c = 0; c < JN; c++) {
+  for (let r = 0; r < JR; r++) for (let c = 0; c < JC; c++) {
     const e = { top: -hz[r][c], bottom: hz[r + 1][c], left: -vt[r][c], right: vt[r][c + 1] };
     const cv = document.createElement("canvas");
     cv.className = "piece"; cv.width = PW; cv.height = PH;
@@ -482,7 +483,7 @@ function initPhoto() {
   photoWon = false; peeksLeft = PEEKS; peeking = false;
   document.getElementById("peekBtn").textContent = `PEEK (${peeksLeft})`;
   const st = document.getElementById("photoStatus");
-  st.textContent = "0 / 16 pieces"; st.className = "status";
+  st.textContent = `0 / ${pieces.length} pieces`; st.className = "status";
   clearInterval(photoTimer);
   photoLeft = PHOTO_TIME;
   drawPhotoClock();
@@ -569,12 +570,12 @@ function makeDraggable(pc) {
     grab = null;
     pc.el.classList.remove("drag");
     const t = targetOf(pc);
-    if (photoLeft > 0 && Math.hypot(pc.x - t.x, pc.y - t.y) < CW * jig.s * 0.35) {
+    if (photoLeft > 0 && Math.hypot(pc.x - t.x, pc.y - t.y) < Math.min(CW, CH) * jig.s * 0.4) {
       pc.placed = true;
       pc.el.classList.add("placed");
       placePiece(pc, "board");
       const done = pieces.filter(p => p.placed).length;
-      document.getElementById("photoStatus").textContent = `${done} / 16 pieces`;
+      document.getElementById("photoStatus").textContent = `${done} / ${pieces.length} pieces`;
       if (done === pieces.length) {
         photoWon = true;
         clearInterval(photoTimer);
