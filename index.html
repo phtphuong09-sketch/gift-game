@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play &amp; Win a Gift!</title>
-<meta name="claude:search" content="A 16-bit retro pixel-art web game in a dark console style with three mini games: a timed 3x3 sliding number puzzle, a memory card match and a photo puzzle where pixelated picture pieces are swapped back into place. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<meta name="claude:search" content="A 16-bit retro pixel-art web game in a dark console style with three mini games: a timed 3x3 sliding number puzzle, a memory card match and a jigsaw puzzle where pixelated photo pieces are dragged from a tray onto the board. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
 <script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -90,17 +90,19 @@
   .card.matched { background: #a7f070; }
   @keyframes flip { from { transform: scaleX(0); } to { transform: none; } }
 
-  /* Photo puzzle */
-  .photo-wrap { position: relative; width: min(288px, 80vw); aspect-ratio: 3 / 4; margin: 16px auto; }
-  .photo { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 3px;
-           width: 100%; height: 100%; padding: 3px; background: var(--line);
-           box-shadow: 0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
-  .piece { border: none; padding: 0; cursor: pointer; min-height: 0;
-           background-image: url("images/photo-puzzle-16bit.png"); background-size: 400% 400%;
-           image-rendering: pixelated; image-rendering: crisp-edges; }
-  .piece.sel { outline: 4px solid var(--yellow); outline-offset: -4px; filter: brightness(1.25); }
-  .peek { position: absolute; inset: 0; width: 100%; height: 100%; display: none; z-index: 2; border: 3px solid var(--line); }
-  .peek.show { display: block; }
+  /* Jigsaw puzzle */
+  .jig { position: relative; width: 100%; margin: 12px auto; touch-action: manipulation; user-select: none; }
+  .jig canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .jig .board { box-shadow: 0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
+  .jig .tray { position: absolute; left: 0; right: 0; background: var(--panel2);
+               box-shadow: inset -4px -4px 0 0 #1f2438, inset 4px 4px 0 0 #566c86; }
+  .jig .tray span { position: absolute; left: 10px; top: 6px; font-size: 18px; color: var(--muted); }
+  .jig .piece { cursor: grab; touch-action: none; transform-origin: 0 0; filter: drop-shadow(2px 2px 0 rgba(0,0,0,.5));
+                transition: left .2s steps(3), top .2s steps(3), transform .2s steps(3); }
+  .jig .piece.drag { cursor: grabbing; transition: none; filter: drop-shadow(5px 5px 0 rgba(0,0,0,.6)); z-index: 50; }
+  .jig .piece.placed { cursor: default; pointer-events: none; filter: none; z-index: 1; }
+  .jig .peek { position: absolute; display: none; z-index: 60; image-rendering: pixelated; }
+  .jig .peek.show { display: block; }
   .row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
 
   /* Gifts */
@@ -161,16 +163,13 @@
     <div class="status" id="memoryStatus"></div>
   </section>
 
-  <!-- GAME 3: PHOTO PUZZLE -->
+  <!-- GAME 3: JIGSAW PUZZLE -->
   <section class="screen" id="game2">
-    <h2>GAME 3<br>PHOTO PUZZLE</h2>
-    <p>Fix the photo in <b>3 minutes</b>. Tap a piece, then tap another piece to swap them.
-       You can <b>peek</b> at the full photo only 3 times.</p>
+    <h2>GAME 3<br>JIGSAW PUZZLE</h2>
+    <p>Drag the pieces from the tray onto the board to finish the photo in <b>4 minutes</b>.
+       A piece clicks in when it's in the right spot. You can <b>peek</b> only 3 times.</p>
     <div class="status" id="photoClock"></div>
-    <div class="photo-wrap">
-      <div class="photo" id="photo"></div>
-      <img class="px peek" id="photoPeek" src="images/photo-puzzle-16bit.png" alt="The finished photo">
-    </div>
+    <div class="jig" id="jig"></div>
     <div class="status" id="photoStatus"></div>
     <div class="row">
       <button class="big ghost" id="peekBtn" onclick="peekPhoto()">PEEK (3)</button>
@@ -407,20 +406,87 @@ function initMemory() {
   });
 }
 
-/* ---------- GAME 3: PHOTO PUZZLE ---------- */
-const P = 4, PHOTO_TIME = 180, PEEKS = 3;
-let order = [], picked = -1, photoLeft = 0, photoTimer = null, peeksLeft = PEEKS, photoWon = false, peeking = false;
+/* ---------- GAME 3: JIGSAW PUZZLE ---------- */
+// The photo is 144 x 192 pixels; it is cut into 4 x 4 jigsaw pieces and drawn at a low
+// resolution, then scaled up with sharp pixels for the 16-bit look.
+const PHOTO_SRC = "images/photo-puzzle-16bit.png";
+const JN = 4, IMG_W = 144, IMG_H = 192, CW = IMG_W / JN, CH = IMG_H / JN, TAB = 9;
+const PW = CW + 2 * TAB, PH = CH + 2 * TAB;          // piece canvas size (low-res)
+const PHOTO_TIME = 240, PEEKS = 3, TRAY_SCALE = 0.42, TRAY_COLS = 7;
+const photoImg = new Image();
+photoImg.src = PHOTO_SRC;
 
-const photoSolved = () => order.every((piece, i) => piece === i);
+let pieces = [], photoLeft = 0, photoTimer = null, peeksLeft = PEEKS, photoWon = false, peeking = false;
+let jig = { s: 1, bx: 0, by: 0, bw: 0, bh: 0, trayY: 0, slotW: 0, slotH: 0 };
+
+// One jigsaw edge from (x1,y1) to (x2,y2); dir 0 = flat, 1 = knob out, -1 = hole in
+function jigEdge(ctx, x1, y1, x2, y2, dir) {
+  if (!dir) { ctx.lineTo(x2, y2); return; }
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+  const nx = dy / len * TAB * dir, ny = -dx / len * TAB * dir;   // outward normal
+  const P = (u, v) => [x1 + dx * u + nx * v, y1 + dy * u + ny * v];
+  ctx.lineTo(...P(0.36, 0));
+  ctx.bezierCurveTo(...P(0.42, 0), ...P(0.28, 1), ...P(0.5, 1));
+  ctx.bezierCurveTo(...P(0.72, 1), ...P(0.58, 0), ...P(0.64, 0));
+  ctx.lineTo(x2, y2);
+}
+function piecePath(ctx, x, y, e) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  jigEdge(ctx, x, y, x + CW, y, e.top);
+  jigEdge(ctx, x + CW, y, x + CW, y + CH, e.right);
+  jigEdge(ctx, x + CW, y + CH, x, y + CH, e.bottom);
+  jigEdge(ctx, x, y + CH, x, y, e.left);
+  ctx.closePath();
+}
 
 function initPhoto() {
-  do { order = shuffle([...Array(P * P).keys()]); }
-  while (order.filter((piece, i) => piece === i).length > 2);  // at most 2 pieces start in place
-  picked = -1; photoWon = false; peeksLeft = PEEKS; peeking = false;
-  document.getElementById("photoPeek").classList.remove("show");
+  if (!photoImg.complete) { photoImg.onload = initPhoto; return; }
+  const box = document.getElementById("jig");
+  box.innerHTML = "";
+  // Random knobs and holes; neighbours always fit together
+  const flip = () => (Math.random() < 0.5 ? 1 : -1);
+  const hz = [...Array(JN + 1)].map((_, r) => [...Array(JN)].map(() => (r === 0 || r === JN ? 0 : flip())));
+  const vt = [...Array(JN)].map(() => [...Array(JN + 1)].map((_, c) => (c === 0 || c === JN ? 0 : flip())));
+
+  const board = document.createElement("canvas");
+  board.className = "board"; board.width = IMG_W; board.height = IMG_H;
+  const bctx = board.getContext("2d");
+  bctx.fillStyle = "#29366f"; bctx.fillRect(0, 0, IMG_W, IMG_H);
+  bctx.strokeStyle = "#566c86"; bctx.lineWidth = 1;
+
+  const tray = document.createElement("div");
+  tray.className = "tray"; tray.innerHTML = "<span>PIECES</span>";
+  box.append(board, tray);
+
+  pieces = [];
+  for (let r = 0; r < JN; r++) for (let c = 0; c < JN; c++) {
+    const e = { top: -hz[r][c], bottom: hz[r + 1][c], left: -vt[r][c], right: vt[r][c + 1] };
+    piecePath(bctx, c * CW, r * CH, e); bctx.stroke();
+    const cv = document.createElement("canvas");
+    cv.className = "piece"; cv.width = PW; cv.height = PH;
+    const ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    piecePath(ctx, TAB, TAB, e);
+    ctx.save(); ctx.clip();
+    ctx.drawImage(photoImg, TAB - c * CW, TAB - r * CH);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(13,14,23,.8)"; ctx.lineWidth = 1; ctx.stroke();
+    const pc = { el: cv, r, c, placed: false, slot: 0, x: 0, y: 0, scale: TRAY_SCALE };
+    pieces.push(pc);
+    box.appendChild(cv);
+    makeDraggable(pc);
+  }
+  shuffle([...pieces.keys()]).forEach((k, i) => (pieces[k].slot = i));
+
+  const peek = document.createElement("img");
+  peek.className = "peek"; peek.id = "photoPeek"; peek.src = PHOTO_SRC; peek.alt = "The finished photo";
+  box.appendChild(peek);
+
+  photoWon = false; peeksLeft = PEEKS; peeking = false;
   document.getElementById("peekBtn").textContent = `PEEK (${peeksLeft})`;
   const st = document.getElementById("photoStatus");
-  st.textContent = ""; st.className = "status";
+  st.textContent = "0 / 16 pieces"; st.className = "status";
   clearInterval(photoTimer);
   photoLeft = PHOTO_TIME;
   drawPhotoClock();
@@ -433,43 +499,103 @@ function initPhoto() {
       st.className = "status lose";
     }
   }, 1000);
-  drawPhoto();
+  layoutJig(true);
+}
+
+// Work out sizes from the screen width and put every piece where it belongs
+function layoutJig(all) {
+  const box = document.getElementById("jig");
+  const W = box.clientWidth;
+  if (!W) return;
+  const s = Math.min(250, W * 0.7) / IMG_W;
+  const bw = IMG_W * s, bh = IMG_H * s, bx = (W - bw) / 2, by = TAB * s;
+  const slotW = Math.min(W / TRAY_COLS, PW * s * TRAY_SCALE + 6), slotH = PH * s * TRAY_SCALE + 6;
+  const rows = Math.ceil(pieces.length / TRAY_COLS);
+  const trayY = by + bh + TAB * s + 16, trayH = rows * slotH + 36;
+  jig = { s, bx, by, bw, bh, trayY, slotW, slotH, trayX: (W - slotW * TRAY_COLS) / 2 };
+  box.style.height = trayY + trayH + "px";
+  const board = box.querySelector(".board");
+  Object.assign(board.style, { left: bx + "px", top: by + "px", width: bw + "px", height: bh + "px" });
+  Object.assign(box.querySelector(".tray").style, { top: trayY + "px", height: trayH + "px" });
+  Object.assign(box.querySelector(".peek").style, { left: bx + "px", top: by + "px", width: bw + "px", height: bh + "px" });
+  pieces.forEach(pc => {
+    pc.el.style.width = PW * s + "px";
+    pc.el.style.height = PH * s + "px";
+    if (!pc.el.classList.contains("drag")) placePiece(pc, pc.placed ? "board" : "tray");
+  });
+}
+const jigResize = new ResizeObserver(() => { if (pieces.length) layoutJig(false); });
+jigResize.observe(document.getElementById("jig"));
+
+function targetOf(pc) {
+  return { x: jig.bx + (pc.c * CW - TAB) * jig.s, y: jig.by + (pc.r * CH - TAB) * jig.s };
+}
+function placePiece(pc, where) {
+  if (where === "board") {
+    const t = targetOf(pc);
+    pc.x = t.x; pc.y = t.y; pc.scale = 1;
+  } else {
+    const col = pc.slot % TRAY_COLS, row = Math.floor(pc.slot / TRAY_COLS);
+    pc.x = jig.trayX + col * jig.slotW + 3;
+    pc.y = jig.trayY + 30 + row * jig.slotH;
+    pc.scale = TRAY_SCALE;
+  }
+  pc.el.style.left = pc.x + "px";
+  pc.el.style.top = pc.y + "px";
+  pc.el.style.transform = `scale(${pc.scale})`;
+}
+
+function makeDraggable(pc) {
+  let grab = null;
+  pc.el.addEventListener("pointerdown", ev => {
+    if (pc.placed || photoWon || photoLeft <= 0) return;
+    ev.preventDefault();
+    const rect = document.getElementById("jig").getBoundingClientRect();
+    const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+    // keep the same spot of the piece under the finger while it grows to full size
+    grab = { x: (px - pc.x) / pc.scale, y: (py - pc.y) / pc.scale, rect };
+    pc.el.setPointerCapture(ev.pointerId);
+    pc.el.classList.add("drag");
+    pc.scale = 1;
+    move(ev);
+  });
+  const move = ev => {
+    if (!grab) return;
+    pc.x = ev.clientX - grab.rect.left - grab.x;
+    pc.y = ev.clientY - grab.rect.top - grab.y;
+    pc.el.style.left = pc.x + "px";
+    pc.el.style.top = pc.y + "px";
+    pc.el.style.transform = "scale(1)";
+  };
+  pc.el.addEventListener("pointermove", move);
+  const drop = () => {
+    if (!grab) return;
+    grab = null;
+    pc.el.classList.remove("drag");
+    const t = targetOf(pc);
+    if (photoLeft > 0 && Math.hypot(pc.x - t.x, pc.y - t.y) < CW * jig.s * 0.35) {
+      pc.placed = true;
+      pc.el.classList.add("placed");
+      placePiece(pc, "board");
+      const done = pieces.filter(p => p.placed).length;
+      document.getElementById("photoStatus").textContent = `${done} / 16 pieces`;
+      if (done === pieces.length) {
+        photoWon = true;
+        clearInterval(photoTimer);
+        document.getElementById("photoStatus").textContent = "🎉 Photo complete!";
+        winGame();
+      }
+    } else {
+      placePiece(pc, "tray");
+    }
+  };
+  pc.el.addEventListener("pointerup", drop);
+  pc.el.addEventListener("pointercancel", drop);
 }
 
 function drawPhotoClock() {
   const m = Math.floor(photoLeft / 60), s = String(photoLeft % 60).padStart(2, "0");
   document.getElementById("photoClock").textContent = `⏱ ${m}:${s}`;
-}
-
-function drawPhoto() {
-  const box = document.getElementById("photo");
-  box.innerHTML = "";
-  order.forEach((piece, i) => {
-    const b = document.createElement("button");
-    b.className = "piece" + (i === picked ? " sel" : "");
-    b.setAttribute("aria-label", "Piece " + (i + 1));
-    const c = piece % P, r = Math.floor(piece / P);
-    b.style.backgroundPosition = `${c * 100 / (P - 1)}% ${r * 100 / (P - 1)}%`;
-    b.onclick = () => clickPiece(i);
-    box.appendChild(b);
-  });
-}
-
-function clickPiece(i) {
-  if (photoWon || photoLeft <= 0) return;
-  if (picked === -1) picked = i;
-  else if (picked === i) picked = -1;
-  else {
-    [order[picked], order[i]] = [order[i], order[picked]];
-    picked = -1;
-  }
-  drawPhoto();
-  if (photoSolved()) {
-    photoWon = true;
-    clearInterval(photoTimer);
-    document.getElementById("photoStatus").textContent = "🎉 Photo fixed!";
-    winGame();
-  }
 }
 
 function peekPhoto() {
