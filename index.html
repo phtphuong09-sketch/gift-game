@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play &amp; Win a Gift!</title>
-<meta name="claude:search" content="A 16-bit retro pixel-art web game in a dark console style with three mini games: a timed 3x3 sliding number puzzle, a memory card match and a jigsaw puzzle where pixelated photo pieces are dragged from a tray onto the board. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<meta name="claude:search" content="A 16-bit retro pixel-art web game in a dark console style with three mini games: a timed 3x3 sliding number puzzle, a memory card match and a jigsaw puzzle where photo pieces are dragged from a tray onto the board. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
 <script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,8 +27,8 @@
     color: var(--ink);
     display: flex; justify-content: center; align-items: flex-start;
   }
-  /* CRT scanlines */
-  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9;
+  /* CRT scanlines on the background only (behind photos and content) */
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
     background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
   main { width: 100%; max-width: 520px; padding: 24px 16px 48px; text-align: center; }
   h1, h2, button, .dot, .tile { font-family: var(--pixel); }
@@ -92,7 +92,7 @@
 
   /* Jigsaw puzzle */
   .jig { position: relative; width: 100%; margin: 12px auto; touch-action: manipulation; user-select: none; }
-  .jig canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .jig canvas { position: absolute; left: 0; top: 0; }
   .jig .board { box-shadow: 0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
   .jig .tray { position: absolute; left: 0; right: 0; background: var(--panel2);
                box-shadow: inset -4px -4px 0 0 #1f2438, inset 4px 4px 0 0 #566c86; }
@@ -101,7 +101,7 @@
                 transition: left .2s steps(3), top .2s steps(3), transform .2s steps(3); }
   .jig .piece.drag { cursor: grabbing; transition: none; filter: drop-shadow(5px 5px 0 rgba(0,0,0,.6)); z-index: 50; }
   .jig .piece.placed { cursor: default; pointer-events: none; filter: none; z-index: 1; }
-  .jig .peek { position: absolute; display: none; z-index: 60; image-rendering: pixelated; }
+  .jig .peek { position: absolute; display: none; z-index: 60; }
   .jig .peek.show { display: block; }
   .row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
 
@@ -119,7 +119,7 @@
   @keyframes hop { to { transform: translateY(-6px); } }
   @keyframes shake { 0% { transform: translateX(-6px); } 100% { transform: translateX(6px); } }
 
-  img.px { image-rendering: pixelated; image-rendering: crisp-edges; background: var(--ink); }
+  img.px { background: var(--ink); }
   .gift .thumb { height: 96px; width: 96px; object-fit: contain; padding: 4px; }
   .reveal { display: block; width: min(256px, 70vw); margin: 16px auto; padding: 6px; animation: pop .4s steps(3); }
   .call-card { background: var(--panel); max-width: 320px; margin: 28px auto 16px; padding: 16px;
@@ -225,9 +225,9 @@ const GAME_GIFTS = {
 
 // Pictures shown when a gift is revealed (put the image files in the images folder)
 const GIFT_IMAGES = {
-  "🧸 Phiếu Bé Ngoan": "images/phieu-be-ngoan-16bit.png",
-  "👠 Rick Owens Kiss Heels": "images/kiss-heels-16bit.png",
-  "⌚ Cartier Santos": "images/cartier-santos-16bit.png",
+  "🧸 Phiếu Bé Ngoan": "images/phieu-be-ngoan.webp",
+  "👠 Rick Owens Kiss Heels": "images/kiss-heels.webp",
+  "⌚ Cartier Santos": "images/cartier-santos.webp",
 };
 const giftPic = (prize, cls) =>
   GIFT_IMAGES[prize] ? `<img class="px ${cls}" src="${GIFT_IMAGES[prize]}" alt="${prize}">` : "";
@@ -407,10 +407,9 @@ function initMemory() {
 }
 
 /* ---------- GAME 3: JIGSAW PUZZLE ---------- */
-// The photo is 144 x 192 pixels; it is cut into 4 x 4 jigsaw pieces and drawn at a low
-// resolution, then scaled up with sharp pixels for the 16-bit look.
-const PHOTO_SRC = "images/photo-puzzle-16bit.png";
-const JN = 4, IMG_W = 144, IMG_H = 192, CW = IMG_W / JN, CH = IMG_H / JN, TAB = 9;
+// The photo is 600 x 800 pixels; it is cut into 4 x 4 jigsaw pieces at full quality.
+const PHOTO_SRC = "images/photo-puzzle.webp";
+const JN = 4, IMG_W = 600, IMG_H = 800, CW = IMG_W / JN, CH = IMG_H / JN, TAB = 36;
 const PW = CW + 2 * TAB, PH = CH + 2 * TAB;          // piece canvas size (low-res)
 const PHOTO_TIME = 240, PEEKS = 3, TRAY_SCALE = 0.42, TRAY_COLS = 7;
 const photoImg = new Image();
@@ -453,7 +452,7 @@ function initPhoto() {
   board.className = "board"; board.width = IMG_W; board.height = IMG_H;
   const bctx = board.getContext("2d");
   bctx.fillStyle = "#29366f"; bctx.fillRect(0, 0, IMG_W, IMG_H);
-  bctx.strokeStyle = "#566c86"; bctx.lineWidth = 1;
+  bctx.strokeStyle = "#566c86"; bctx.lineWidth = 4;
 
   const tray = document.createElement("div");
   tray.className = "tray"; tray.innerHTML = "<span>PIECES</span>";
@@ -466,12 +465,11 @@ function initPhoto() {
     const cv = document.createElement("canvas");
     cv.className = "piece"; cv.width = PW; cv.height = PH;
     const ctx = cv.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
     piecePath(ctx, TAB, TAB, e);
     ctx.save(); ctx.clip();
     ctx.drawImage(photoImg, TAB - c * CW, TAB - r * CH);
     ctx.restore();
-    ctx.strokeStyle = "rgba(13,14,23,.8)"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = "rgba(13,14,23,.8)"; ctx.lineWidth = 3; ctx.stroke();
     const pc = { el: cv, r, c, placed: false, slot: 0, x: 0, y: 0, scale: TRAY_SCALE };
     pieces.push(pc);
     box.appendChild(cv);
