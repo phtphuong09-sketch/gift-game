@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play &amp; Win a Gift!</title>
-<meta name="claude:search" content="A 16-bit retro pixel-art web game in a dark console style with three mini games: a timed 3x3 sliding number puzzle, a memory card match and a color sort puzzle where colored liquid is poured between bottles until each holds one color. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
+<meta name="claude:search" content="A 16-bit retro pixel-art web game in a dark console style with three mini games: a timed 3x3 sliding number puzzle, a memory card match and a photo puzzle where pixelated picture pieces are swapped back into place. After winning each game the player picks one of three gift boxes to reveal a prize. Similar to a prize wheel or mystery box party game.">
 <script>try{document.documentElement.style.colorScheme="light"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -90,14 +90,17 @@
   .card.matched { background: #a7f070; }
   @keyframes flip { from { transform: scaleX(0); } to { transform: none; } }
 
-  /* Color sort */
-  .bottles { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 6px;
-             max-width: 420px; margin: 0 auto; padding: 20px 0 4px; }
-  .bottle { width: 38px; height: 168px; padding: 3px; border: 4px solid var(--muted); border-top: none; cursor: pointer;
-            background: rgba(148,176,194,.12); display: flex; flex-direction: column-reverse; gap: 2px; }
-  .bottle.sel { transform: translateY(-16px); border-color: var(--yellow); }
-  .bottle.done { border-color: var(--green); }
-  .seg { height: 38px; flex: none; box-shadow: inset -4px -4px 0 0 rgba(0,0,0,.28), inset 4px 4px 0 0 rgba(255,255,255,.28); }
+  /* Photo puzzle */
+  .photo-wrap { position: relative; width: min(288px, 80vw); aspect-ratio: 3 / 4; margin: 16px auto; }
+  .photo { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 3px;
+           width: 100%; height: 100%; padding: 3px; background: var(--line);
+           box-shadow: 0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line); }
+  .piece { border: none; padding: 0; cursor: pointer; min-height: 0;
+           background-image: url("images/photo-puzzle-16bit.png"); background-size: 400% 400%;
+           image-rendering: pixelated; image-rendering: crisp-edges; }
+  .piece.sel { outline: 4px solid var(--yellow); outline-offset: -4px; filter: brightness(1.25); }
+  .peek { position: absolute; inset: 0; width: 100%; height: 100%; display: none; z-index: 2; border: 3px solid var(--line); }
+  .peek.show { display: block; }
   .row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
 
   /* Gifts */
@@ -158,17 +161,20 @@
     <div class="status" id="memoryStatus"></div>
   </section>
 
-  <!-- GAME 3: COLOR SORT -->
+  <!-- GAME 3: PHOTO PUZZLE -->
   <section class="screen" id="game2">
-    <h2>GAME 3<br>COLOR SORT</h2>
-    <p>Pour the colors so each bottle holds <b>only one color</b>. Click a bottle, then click where to pour.
-       You can only pour onto the same color or into an empty bottle. You only have <b>3 undos</b>.</p>
-    <div class="status" id="sortStatus"></div>
-    <div class="bottles" id="bottles"></div>
+    <h2>GAME 3<br>PHOTO PUZZLE</h2>
+    <p>Fix the photo in <b>3 minutes</b>. Tap a piece, then tap another piece to swap them.
+       You can <b>peek</b> at the full photo only 3 times.</p>
+    <div class="status" id="photoClock"></div>
+    <div class="photo-wrap">
+      <div class="photo" id="photo"></div>
+      <img class="px peek" id="photoPeek" src="images/photo-puzzle-16bit.png" alt="The finished photo">
+    </div>
+    <div class="status" id="photoStatus"></div>
     <div class="row">
-      <button class="big ghost" onclick="undoSort()">UNDO</button>
-      <button class="big ghost" onclick="restartSort()">RESTART</button>
-      <button class="big ghost" onclick="initSort()">NEW</button>
+      <button class="big ghost" id="peekBtn" onclick="peekPhoto()">PEEK (3)</button>
+      <button class="big ghost" onclick="initPhoto()">RESTART</button>
     </div>
   </section>
 
@@ -258,7 +264,7 @@ function drawProgress() {
 function startGame(i) {
   current = i;
   show("game" + i);
-  [initPuzzle, initMemory, initSort][i]();
+  [initPuzzle, initMemory, initPhoto][i]();
 }
 
 function winGame() {
@@ -401,117 +407,78 @@ function initMemory() {
   });
 }
 
-/* ---------- GAME 3: COLOR SORT ---------- */
-const SORT_COLORS = ["#e43b44", "#ffcd75", "#41a6f6", "#38b764", "#b55dd6", "#ef7d57"];
-const CAP = 4, EMPTY_BOTTLES = 2, MAX_UNDO = 3;
-let bottles = [], startBottles = [], sortHistory = [], selected = -1, undosLeft = MAX_UNDO, sortWon = false;
+/* ---------- GAME 3: PHOTO PUZZLE ---------- */
+const P = 4, PHOTO_TIME = 180, PEEKS = 3;
+let order = [], picked = -1, photoLeft = 0, photoTimer = null, peeksLeft = PEEKS, photoWon = false, peeking = false;
 
-const topColor = b => b[b.length - 1];
-// How many same-colored pieces are on top of a bottle
-function topRun(b) {
-  let n = 0;
-  while (n < b.length && b[b.length - 1 - n] === topColor(b)) n++;
-  return n;
-}
-function canPour(state, from, to) {
-  const a = state[from], b = state[to];
-  return from !== to && a.length > 0 && b.length < CAP && (b.length === 0 || topColor(b) === topColor(a));
-}
-function pour(state, from, to) {
-  const a = state[from], b = state[to];
-  let n = Math.min(topRun(a), CAP - b.length);
-  while (n--) b.push(a.pop());
-}
-function isSolved(state) {
-  return state.every(b => b.length === 0 || (b.length === CAP && topRun(b) === CAP));
-}
+const photoSolved = () => order.every((piece, i) => piece === i);
 
-// Search for a solution so we never give the player an impossible board
-function solvable(start) {
-  const seen = new Set(), stack = [start];
-  let steps = 0;
-  while (stack.length && steps++ < 200000) {
-    const st = stack.pop();
-    if (isSolved(st)) return true;
-    const key = st.map(b => b.join("")).sort().join("|");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    for (let f = 0; f < st.length; f++) for (let t = 0; t < st.length; t++) {
-      if (!canPour(st, f, t)) continue;
-      // skip pointless moves: moving a finished/single-color bottle into an empty one
-      if (st[t].length === 0 && topRun(st[f]) === st[f].length) continue;
-      const next = st.map(b => b.slice());
-      pour(next, f, t);
-      stack.push(next);
+function initPhoto() {
+  do { order = shuffle([...Array(P * P).keys()]); }
+  while (order.filter((piece, i) => piece === i).length > 2);  // at most 2 pieces start in place
+  picked = -1; photoWon = false; peeksLeft = PEEKS; peeking = false;
+  document.getElementById("photoPeek").classList.remove("show");
+  document.getElementById("peekBtn").textContent = `PEEK (${peeksLeft})`;
+  const st = document.getElementById("photoStatus");
+  st.textContent = ""; st.className = "status";
+  clearInterval(photoTimer);
+  photoLeft = PHOTO_TIME;
+  drawPhotoClock();
+  photoTimer = setInterval(() => {
+    photoLeft--;
+    drawPhotoClock();
+    if (photoLeft <= 0) {
+      clearInterval(photoTimer);
+      st.textContent = "⏰ Time's up! Press RESTART to try again.";
+      st.className = "status lose";
     }
+  }, 1000);
+  drawPhoto();
+}
+
+function drawPhotoClock() {
+  const m = Math.floor(photoLeft / 60), s = String(photoLeft % 60).padStart(2, "0");
+  document.getElementById("photoClock").textContent = `⏱ ${m}:${s}`;
+}
+
+function drawPhoto() {
+  const box = document.getElementById("photo");
+  box.innerHTML = "";
+  order.forEach((piece, i) => {
+    const b = document.createElement("button");
+    b.className = "piece" + (i === picked ? " sel" : "");
+    b.setAttribute("aria-label", "Piece " + (i + 1));
+    const c = piece % P, r = Math.floor(piece / P);
+    b.style.backgroundPosition = `${c * 100 / (P - 1)}% ${r * 100 / (P - 1)}%`;
+    b.onclick = () => clickPiece(i);
+    box.appendChild(b);
+  });
+}
+
+function clickPiece(i) {
+  if (photoWon || photoLeft <= 0) return;
+  if (picked === -1) picked = i;
+  else if (picked === i) picked = -1;
+  else {
+    [order[picked], order[i]] = [order[i], order[picked]];
+    picked = -1;
   }
-  return false;
-}
-
-function initSort() {
-  let state;
-  do {
-    const pieces = shuffle(SORT_COLORS.flatMap((_, c) => Array(CAP).fill(c)));
-    state = SORT_COLORS.map((_, i) => pieces.slice(i * CAP, i * CAP + CAP));
-    for (let i = 0; i < EMPTY_BOTTLES; i++) state.push([]);
-  } while (isSolved(state) || state.some(b => b.length && topRun(b) === CAP) || !solvable(state));
-  startBottles = state.map(b => b.slice());
-  restartSort();
-}
-
-function restartSort() {
-  bottles = startBottles.map(b => b.slice());
-  sortHistory = []; selected = -1; undosLeft = MAX_UNDO; sortWon = false;
-  drawSort();
-}
-
-function undoSort() {
-  if (sortWon || !sortHistory.length || undosLeft <= 0) return;
-  bottles = sortHistory.pop();
-  undosLeft--; selected = -1;
-  drawSort();
-}
-
-function clickBottle(i) {
-  if (sortWon) return;
-  if (selected === -1) {
-    if (bottles[i].length) selected = i;
-  } else if (selected === i) {
-    selected = -1;
-  } else if (canPour(bottles, selected, i)) {
-    sortHistory.push(bottles.map(b => b.slice()));
-    pour(bottles, selected, i);
-    selected = -1;
-  } else {
-    selected = bottles[i].length ? i : -1;
-  }
-  drawSort();
-  if (isSolved(bottles)) {
-    sortWon = true;
-    document.getElementById("sortStatus").textContent = "🎉 All sorted!";
+  drawPhoto();
+  if (photoSolved()) {
+    photoWon = true;
+    clearInterval(photoTimer);
+    document.getElementById("photoStatus").textContent = "🎉 Photo fixed!";
     winGame();
   }
 }
 
-function drawSort() {
-  const box = document.getElementById("bottles");
-  box.innerHTML = "";
-  bottles.forEach((b, i) => {
-    const el = document.createElement("button");
-    el.className = "bottle" + (i === selected ? " sel" : "") +
-      (b.length === CAP && topRun(b) === CAP ? " done" : "");
-    el.setAttribute("aria-label", "Bottle " + (i + 1));
-    b.forEach(c => {
-      const seg = document.createElement("div");
-      seg.className = "seg";
-      seg.style.background = SORT_COLORS[c];
-      el.appendChild(seg);
-    });
-    el.onclick = () => clickBottle(i);
-    box.appendChild(el);
-  });
-  document.getElementById("sortStatus").textContent =
-    `Moves: ${sortHistory.length}   ↩ Undos left: ${undosLeft}`;
+function peekPhoto() {
+  if (peeking || peeksLeft <= 0 || photoWon || photoLeft <= 0) return;
+  peeksLeft--; peeking = true;
+  const img = document.getElementById("photoPeek");
+  img.classList.add("show");
+  document.getElementById("peekBtn").textContent = `PEEK (${peeksLeft})`;
+  setTimeout(() => { img.classList.remove("show"); peeking = false; }, 2000);
 }
 
 /* ---------- GIFT BOXES ---------- */
